@@ -1,7 +1,7 @@
 {
   "schema_version": "personal_ip_state_v1",
-  "date": "2026-11-25",
-  "status": "v0_2_system_diagnosis_completed_and_script_009_drafted_awaiting_owner",
+  "date": "2026-12-01",
+  "status": "v0_4_trust_first_serialized_arc_script_014_drafted_awaiting_owner",
   "owner_confirmed": {
     "founder_real_person_on_camera": true,
     "personal_ip_not_corporate_account": true,
@@ -38,18 +38,19 @@
     }
   },
   "actual_progress": {
-    "confirmed_full_scripts": 2,
+    "confirmed_full_scripts": 4,
     "confirmed_published_posts": 2,
     "measured_posts": 2,
     "verified_social_leads": 0,
     "accounts_verified": false,
-    "draft_scripts": 5,
-    "recorded_posts": 2,
+    "draft_scripts": 7,
+    "recorded_posts": 3,
     "archived_rejected_scripts": 1,
+    "superseded_scripts": 1,
     "owner_positive_feedback_not_confirmed_published": 1,
-    "indexed_script_records": 9
+    "indexed_script_records": 14
   },
-  "next_step": "Owner审阅2026-11-25体系诊断与V0.2优化方向，以及今日新稿IP-20261125-009（录制时长≠有效时长账）；同时确认旧待审稿003/004/007/008及好评稿006的去留或录制状态。",
+  "next_step": "Owner审阅IP-20261201-014（真实行情挤水分）并确认012/013录制发布与后台数据，有真实表现后再更新OPERATIONS_LOG.csv。",
   "links": {
     "index": "personal-ip/knowledge/00_START_HERE.md",
     "diagnosis_v0_2": "personal-ip/research/2026-11-25_IP_SYSTEM_DIAGNOSIS_AND_OPTIMIZATION_V0_2.md",
@@ -58,9 +59,9 @@
   },
   "data_provenance": "Owner reports goals and preference; publication and performance of 001-002 owner-reported without backend screenshots; 009 is new draft awaiting Owner review",
   "latest_script": {
-    "id": "IP-20261125-009",
-    "path": "personal-ip/scripts/2026/11/IP-20261125-009.md",
-    "status": "DRAFT_V0_2_AWAITING_OWNER"
+    "id": "IP-20261201-014",
+    "path": "personal-ip/scripts/2026/12/IP-20261201-014.md",
+    "status": "DRAFT_V0_1_AWAITING_OWNER"
   },
   "latest_copywriting_research": "personal-ip/research/2026-11-25_DOUYIN_TRAFFIC_AND_ANTI_CHRONOLOGICAL_SCRIPT_MECHANICS.md",
   "latest_system_diagnosis": "personal-ip/research/2026-11-25_IP_SYSTEM_DIAGNOSIS_AND_OPTIMIZATION_V0_2.md",
