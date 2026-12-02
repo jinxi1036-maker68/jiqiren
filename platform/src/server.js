@@ -1141,14 +1141,20 @@ export function createApp({ dbPath, dataDir = DEFAULT_DATA_DIR } = {}) {
         if (!fullPath.startsWith(PUBLIC_DIR) || !fs.existsSync(fullPath) || fs.statSync(fullPath).isDirectory()) {
           const fallback = path.join(PUBLIC_DIR, 'index.html');
           if (fs.existsSync(fallback)) {
-            res.writeHead(200, { 'Content-Type': 'text/html; charset=utf-8' });
+            res.writeHead(200, {
+              'Content-Type': 'text/html; charset=utf-8',
+              'Cache-Control': 'no-cache, no-store, must-revalidate',
+            });
             return fs.createReadStream(fallback).pipe(res);
           }
           res.writeHead(404);
           return res.end('Not Found');
         }
         const ext = path.extname(fullPath);
-        res.writeHead(200, { 'Content-Type': MIME_TYPES[ext] || 'application/octet-stream' });
+        res.writeHead(200, {
+          'Content-Type': MIME_TYPES[ext] || 'application/octet-stream',
+          'Cache-Control': 'no-cache, no-store, must-revalidate',
+        });
         return fs.createReadStream(fullPath).pipe(res);
       }
 

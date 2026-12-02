@@ -4,7 +4,7 @@
   <meta charset="UTF-8" />
   <meta name="viewport" content="width=device-width, initial-scale=1.0" />
   <title>凌矩协同平台 · 具身智能数据交付调度台</title>
-  <link rel="stylesheet" href="/styles.css" />
+  <link rel="stylesheet" href="/styles.css?v=3.1" />
 </head>
 <body>
   <div id="toast" class="toast hidden"></div>
@@ -15,10 +15,10 @@
       <div class="public-header-inner">
         <div class="brand-inline">
           <div class="logo-mark" aria-hidden="true">
-            <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.6" stroke-linecap="round" stroke-linejoin="round" width="16" height="16"><rect x="3" y="3" width="7" height="7" rx="1"/><rect x="14" y="3" width="7" height="7" rx="1"/><rect x="3" y="14" width="7" height="7" rx="1"/><path d="M14 17.5h7M17.5 14v7"/></svg>
+            <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.7" stroke-linecap="round" stroke-linejoin="round" width="16" height="16"><rect x="3" y="3" width="7" height="7" rx="1.5"/><rect x="14" y="3" width="7" height="7" rx="1.5"/><rect x="3" y="14" width="7" height="7" rx="1.5"/><path d="M14 17.5h7M17.5 14v7"/></svg>
           </div>
           <span class="brand-name">凌矩协同平台</span>
-          <span class="brand-tag">试行版</span>
+          <span class="brand-tag">交付网络</span>
         </div>
         <div class="row-gap">
           <button class="btn btn-nav-link" id="pubNavScene">场景合作备案</button>
@@ -31,40 +31,46 @@
     <main id="publicScenePage" class="public-main hidden">
       <div class="scene-layout">
         <aside class="portal-aside">
-          <p class="portal-kicker">实体门店 · 工厂车间 · 仓库</p>
-          <h1>商业场景 30 秒备案</h1>
-          <p class="portal-lead">无需自购设备，填完城市和日常作业即可入库。有同城项目匹配时，由凌矩审核团队联系您确认进场。</p>
-          <div class="trust-list">
-            <div class="trust-point">
-              <span class="dot"></span>
+          <div class="portal-kicker">真实商业场地入库</div>
+          <h1>30 秒免费场景备案</h1>
+          <p class="portal-lead">面向实体门店、工厂车间与仓储货站。无需购置任何采集设备，同城有匹配项目时由凌矩团队联系确认。</p>
+
+          <div class="intake-steps">
+            <div class="intake-step-item">
+              <span class="intake-step-idx">1</span>
               <div>
-                <strong>锁单前不公开店名</strong>
-                <span>仅展示城市、行业和机位容量</span>
+                <strong>填写场地与日常作业</strong>
+                <span>登记城市、行业类别与日常可拍动作</span>
               </div>
             </div>
-            <div class="trust-point">
-              <span class="dot"></span>
+            <div class="intake-step-item">
+              <span class="intake-step-idx">2</span>
               <div>
-                <strong>只拍作业不拍隐私</strong>
-                <span>仅记录货架与桌面操作，不拍人脸</span>
+                <strong>全程脱敏进入储备池</strong>
+                <span>锁单前对外严格隐藏店名、地址与电话</span>
               </div>
             </div>
-            <div class="trust-point">
-              <span class="dot"></span>
+            <div class="intake-step-item">
+              <span class="intake-step-idx">3</span>
               <div>
-                <strong>免费备案 · 按单结算</strong>
-                <span>无加盟费，实际进场按确认单结算</span>
+                <strong>匹配项目按单结算</strong>
+                <span>确认进场时段后，按有效采集时长结算场地费</span>
               </div>
             </div>
+          </div>
+
+          <div class="portal-guarantees">
+            <div><span class="dot dot-emerald"></span><span>只记录货架与桌面操作，严禁拍摄人脸与顾客隐私</span></div>
+            <div><span class="dot dot-emerald"></span><span>零加盟费、零设备押金，不影响门店正常营业</span></div>
           </div>
         </aside>
 
         <form id="publicSceneForm" class="card-elevated form-panel stack-lg">
           <div class="step-head">
-            <span class="step-num">1</span>
+            <span class="step-num">01</span>
             <div>
-              <div class="form-section-title">场地与日常作业</div>
-              <div class="small muted">用于匹配同城在跑采集需求</div>
+              <div class="form-section-title">场地所在城市与日常作业</div>
+              <div class="small muted">用于系统自动匹配同城同行业的采集需求</div>
             </div>
           </div>
 
@@ -78,73 +84,80 @@
               <select name="category" required>
                 <option value="工厂车间">工厂车间（装配/质检）</option>
                 <option value="零售购物空间">零售门店（商超/文具）</option>
-                <option value="仓库">仓库（分拣/入库）</option>
-                <option value="手工组装作坊">手工组装订单场地</option>
+                <option value="仓库">仓储货站（分拣/入库）</option>
+                <option value="手工组装作坊">手工组装作坊</option>
                 <option value="生活服务空间">生活服务空间</option>
                 <option value="其他">其他真实商业场景</option>
               </select>
             </label>
-            <label>可容纳机位<input type="number" name="estimated_device_capacity" min="1" max="50" value="2" /></label>
-            <label>营业时段<input name="open_hours_desc" placeholder="09:00–18:00" /></label>
+            <label>可容纳机位（台）<input type="number" name="estimated_device_capacity" min="1" max="50" value="2" /></label>
+            <label>可配合时段<input name="open_hours_desc" placeholder="09:00–18:00" /></label>
           </div>
-          <label>日常作业内容 <span class="req">*</span>
-            <textarea name="daily_work_desc" rows="3" required placeholder="例如：文具货架补货、零件组装质检、纸箱分拣入库"></textarea>
+          <label>日常真实作业描述 <span class="req">*</span>
+            <textarea name="daily_work_desc" rows="3" required placeholder="例如：文具货架理货补货、电子零件组装质检、电商包裹分拣打包"></textarea>
           </label>
 
           <div class="divider"></div>
 
           <div class="step-head">
-            <span class="step-num">2</span>
+            <span class="step-num">02</span>
             <div>
-              <div class="form-section-title">保密联系方式</div>
-              <div class="small muted">仅限总控审核查看，锁单前对外严格屏蔽</div>
+              <div class="form-section-title">保密联系人与详细地址</div>
+              <div class="small muted">仅限凌矩内部风控核验，未锁单前绝不向第三方展示</div>
             </div>
           </div>
 
           <div class="grid-3">
-            <label>门店或工厂名 <span class="req">*</span><input name="real_store_name" required placeholder="对外严格保密" /></label>
-            <label>联系人 <span class="req">*</span><input name="real_contact_name" required placeholder="王老板" /></label>
-            <label>电话或微信 <span class="req">*</span><input name="real_contact_phone" required placeholder="仅核验联系" /></label>
+            <label>门店或工厂全称 <span class="req">*</span><input name="real_store_name" required placeholder="对外严格保密" /></label>
+            <label>联系人称呼 <span class="req">*</span><input name="real_contact_name" required placeholder="王老板" /></label>
+            <label>联系电话或微信 <span class="req">*</span><input name="real_contact_phone" required placeholder="仅核验沟通使用" /></label>
           </div>
-          <label>详细地址 <span class="req">*</span><input name="real_address" required placeholder="省市区街道门牌号" /></label>
+          <label>场地详细地址 <span class="req">*</span><input name="real_address" required placeholder="省市区街道及门牌号" /></label>
 
           <label class="ack-box">
             <input type="checkbox" name="zero_promise_ack" required />
-            <span>我已知晓：免费入库备案，不承诺立即排单，仅在匹配到项目时联系确认。</span>
+            <span>我已确认：本次场地备案完全免费，平台不承诺立即排单或保底收益，仅在匹配到合适项目时与我联系确认进场安排。</span>
           </label>
 
           <div class="row-between">
-            <span class="small muted">提交后自动生成备案编号</span>
-            <button type="submit" class="btn btn-primary btn-lg">提交免费备案</button>
+            <span class="small muted">提交后实时生成唯一场景备案编码</span>
+            <button type="submit" class="btn btn-primary btn-lg">提交免费场景备案</button>
           </div>
           <div id="publicSceneResult" class="success-banner hidden"></div>
         </form>
       </div>
     </main>
 
-    <!-- 公开页 B：克制分屏登录与实景产品预览 -->
+    <!-- 公开页 B：建筑感分屏登录页 -->
     <main id="publicLoginPage" class="public-main login-main hidden">
       <div class="auth-split">
         <div class="auth-showcase">
           <div>
-            <p class="showcase-kicker">凌矩协同平台</p>
-            <h2>配额派单、首件验真与三方对账，集中在一个工作台</h2>
-            <p>仅限内部督导与已核验代理团队登录使用。</p>
+            <div class="showcase-kicker"><span class="dot dot-emerald"></span>具身智能数据 S2B 协同台</div>
+            <h2>整包配额调度、首件绿灯验真与背靠背分账一站闭环</h2>
+            <p>仅面向凌矩内部督导、核验企业团队与地方采集团长开放，实行严格的上下游商业隔离。</p>
           </div>
 
           <div class="preview-card" aria-hidden="true">
             <div class="preview-head">
-              <span class="mono">PRJ-2026-001</span>
-              <span class="preview-dot-label"><span class="dot dot-emerald"></span>小优实时核验中</span>
+              <span class="mono" style="color:#94a3b8;">PRJ-2026-001 · 实时对账单</span>
+              <span class="preview-dot-label"><span class="dot dot-emerald"></span>小优已回流核验</span>
             </div>
-            <div class="preview-title">华北零售门店理货项目（一期 1,000h）</div>
+            <div class="preview-title">华北零售门店第一视角理货项目（一期 1,000h）</div>
             <div class="preview-metrics">
-              <div><span>收到上传</span><strong>21.0h</strong></div>
+              <div><span>上传时长</span><strong>21.0h</strong></div>
               <div><span>确认有效</span><strong class="text-emerald">17.5h</strong></div>
               <div><span>无效扣减</span><strong>3.5h</strong></div>
-              <div><span>预估净收益</span><strong>¥525.00</strong></div>
+              <div><span>预估净结算</span><strong>¥525.00</strong></div>
             </div>
-            <div class="preview-foot">绑定设备 EGO-PDS-01 · 首件绿灯已过 · 新规已签收</div>
+            <div class="preview-bar">
+              <span class="preview-bar-valid"></span>
+              <span class="preview-bar-bad"></span>
+            </div>
+            <div class="preview-foot">
+              <span>设备 EGO-PDS-01 / 02</span>
+              <span>有效合格率 83.3%</span>
+            </div>
           </div>
         </div>
 
@@ -152,33 +165,33 @@
           <div class="auth-panel-inner">
             <div class="auth-heading">
               <h1>登录工作台</h1>
-              <p>使用总控发放的账号登录</p>
+              <p>请输入凌矩总控核验发放的专属账号</p>
             </div>
 
             <form id="loginForm" class="stack-md">
-              <label>账号
-                <input name="username" required autocomplete="username" placeholder="登录账号" />
+              <label>登录账号
+                <input name="username" required autocomplete="username" placeholder="请输入账号" />
               </label>
-              <label>密码
-                <input type="password" name="password" required autocomplete="current-password" placeholder="登录密码" />
+              <label>登录密码
+                <input type="password" name="password" required autocomplete="current-password" placeholder="请输入密码" />
               </label>
-              <button type="submit" class="btn btn-primary btn-lg btn-block">登录</button>
+              <button type="submit" class="btn btn-primary btn-lg btn-block">进入工作台</button>
             </form>
 
             <div class="demo-box">
-              <div class="demo-title">演示账号快速填入</div>
+              <div class="demo-title">本地验收角色一键切换</div>
               <div class="demo-grid">
                 <button type="button" class="role-switch-btn" data-fill="admin|Lingju@2026!">
                   <strong>凌矩总控管理员</strong>
-                  <span>全盘调度与结算</span>
+                  <span>总控台 · 全盘核算</span>
                 </button>
                 <button type="button" class="role-switch-btn" data-fill="agent_demo_ent|Agent@2026!">
                   <strong>豫中实业采集团队</strong>
-                  <span>企业主体 · 0% 扣税</span>
+                  <span>企业代理 · 0% 扣税</span>
                 </button>
                 <button type="button" class="role-switch-btn" data-fill="agent_demo_cap|Agent@2026!">
                   <strong>周口诚达采集服务部</strong>
-                  <span>个人团长 · 6% 扣税</span>
+                  <span>个人团长 · 6% 代征</span>
                 </button>
               </div>
             </div>
@@ -188,12 +201,12 @@
     </main>
   </div>
 
-  <!-- ================= APP SHELL ================= -->
+  <!-- ================= INSET ENTERPRISE APP SHELL ================= -->
   <div id="appShell" class="app-shell hidden">
     <aside class="sidebar">
       <div class="sidebar-brand">
         <div class="logo-mark" aria-hidden="true">
-          <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.6" stroke-linecap="round" stroke-linejoin="round" width="16" height="16"><rect x="3" y="3" width="7" height="7" rx="1"/><rect x="14" y="3" width="7" height="7" rx="1"/><rect x="3" y="14" width="7" height="7" rx="1"/><path d="M14 17.5h7M17.5 14v7"/></svg>
+          <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.7" stroke-linecap="round" stroke-linejoin="round" width="16" height="16"><rect x="3" y="3" width="7" height="7" rx="1.5"/><rect x="14" y="3" width="7" height="7" rx="1.5"/><rect x="3" y="14" width="7" height="7" rx="1.5"/><path d="M14 17.5h7M17.5 14v7"/></svg>
         </div>
         <div class="sidebar-brand-text">
           <div class="sidebar-title">凌矩协同平台</div>
@@ -201,7 +214,7 @@
         </div>
       </div>
 
-      <div class="nav-section-label">工作模块</div>
+      <div class="nav-section-label">业务模块</div>
       <nav class="side-nav" id="sideNav"></nav>
 
       <div class="sidebar-footer">
@@ -213,9 +226,9 @@
           </div>
         </div>
         <div class="footer-actions">
-          <button class="side-link-sm" id="btnSwitchPublic">老板备案页</button>
-          <button class="side-link-sm" id="btnChangePw">改密</button>
-          <button class="side-link-sm danger-text" id="btnLogout">退出</button>
+          <button class="side-link-sm" id="btnSwitchPublic">场景备案页</button>
+          <button class="side-link-sm" id="btnChangePw">修改密码</button>
+          <button class="side-link-sm danger-text" id="btnLogout">退出登录</button>
         </div>
       </div>
     </aside>
@@ -258,6 +271,6 @@
     </div>
   </div>
 
-  <script src="/app.js"></script>
+  <script src="/app.js?v=3.1"></script>
 </body>
 </html>

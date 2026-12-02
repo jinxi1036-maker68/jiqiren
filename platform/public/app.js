@@ -105,6 +105,7 @@ const state = {
   module: 'overview',
   subtab: '',
   searchQuery: '',
+  queueFilter: 'all',
   admin: { stats: {}, projects: [], scenes: [], assignments: [], qaReports: [], logs: [], escalations: [], agents: [] },
   agent: { projects: [], scenes: [], assignments: [], qaReports: [], logs: [] },
 };
@@ -401,7 +402,7 @@ function renderAdminPage() {
 
   if (state.module === 'overview') {
     $('#wsTitle').textContent = '经营总览';
-    $('#wsSub').textContent = '先处理待拍板事项，再看项目进度与账务盘子';
+    $('#wsSub').textContent = '配额池消耗、待审批队列与三方结算资金盘子实时视图';
     actions.innerHTML = `
       <button class="btn btn-secondary" onclick="window.openIngestQaDrawer()">${SVG.bot} 导入小优抓数</button>
       <button class="btn btn-primary" onclick="window.openCreateProjectDrawer()">${SVG.plus}新建整包项目</button>
@@ -417,142 +418,194 @@ function renderAdminPage() {
     const sumVenue = confirmed.reduce((a, b) => a + Number(b.financials.venue_fee_cny || 0), 0);
     const sumMargin = confirmed.reduce((a, b) => a + Number(b.financials.lingju_pre_overhead_margin_cny || 0), 0);
 
+    const totalPool = Math.max(1, Number(s.total_quota_pool || 1));
+    const totalAlloc = prjs.reduce((a, p) => a + Number(p.allocated_hours || 0), 0);
+    const allocPct = Math.min(100, Math.round((totalAlloc / totalPool) * 100));
+
+    const sumTaxAndVenue = Math.max(0, sumUpGross - sumAgentNet - sumMargin);
+    const grossBase = Math.max(1, sumUpGross);
+    const pctAgent = sumUpGross > 0 ? ((sumAgentNet / grossBase) * 100).toFixed(1) : '0.0';
+    const pctTaxVenue = sumUpGross > 0 ? ((sumTaxAndVenue / grossBase) * 100).toFixed(1) : '0.0';
+    const pctMargin = sumUpGross > 0 ? ((sumMargin / grossBase) * 100).toFixed(1) : '0.0';
+    const marginRateText = sumUpGross > 0 ? `${pctMargin}% 留存率` : '待入账';
+
     const queue = [];
     state.admin.escalations.filter((e) => e.status !== 'RESOLVED').forEach((e) => {
-      queue.push({ badge: '异常工单', pillClass: 'pill-red', dotClass: 'dot-red', title: `${e.agent_name} · ${e.code}`, meta: e.summary, btnText: '处理', action: `window.openResolveEscalationDrawer(${e.id})` });
+      queue.push({ group: 'ops', icon: SVG.alert, tone: 'tone-red', badge: '异常工单', pillClass: 'pill-red', dotClass: 'dot-red', title: `${e.agent_name} · ${e.code}`, meta: e.summary, btnText: '处理工单', action: `window.openResolveEscalationDrawer(${e.id})` });
     });
     state.admin.qaReports.filter((r) => r.verify_status === 'AI_SYNCED_PENDING_CHECK').forEach((r) => {
-      queue.push({ badge: '小优待核', pillClass: 'pill-amber', dotClass: 'dot-amber', title: `${r.agent_name || '待归因'} · 有效 ${r.valid_hours}h · ${fmtMoney(r.estimated_agent_net_cny)}`, meta: `${r.report_date} · ${r.xiaoyou_summary}`, btnText: '核对', action: `window.openVerifyQaDrawer(${r.id})` });
-    });
-    state.admin.scenes.filter((x) => x.tier === 'PENDING_REVIEW').forEach((x) => {
-      queue.push({ badge: '待筛场景', pillClass: 'pill-amber', dotClass: 'dot-amber', title: `${x.province}${x.city} · ${x.category} · ${x.estimated_device_capacity} 机位`, meta: `${x.code} · ${x.real_store_name}`, btnText: '初筛', action: `window.openSceneTriageDrawer(${x.id})` });
-    });
-    state.admin.assignments.filter((x) => x.status === 'PENDING_APPROVAL').forEach((x) => {
-      queue.push({ badge: '待审配额', pillClass: 'pill-amber', dotClass: 'dot-amber', title: `${x.agent_name} · 申领 ${x.quota_hours_requested}h`, meta: `${x.project_code} · ${x.code}`, btnText: '审批', action: `window.openApproveAsgDrawer(${x.id})` });
+      queue.push({ group: 'qa', icon: SVG.wallet, tone: 'tone-amber', badge: '小优待核', pillClass: 'pill-amber', dotClass: 'dot-amber', title: `${r.agent_name || '待归因'} · 有效 ${r.valid_hours}h · ${fmtMoney(r.estimated_agent_net_cny)}`, meta: `${r.report_date} · ${r.xiaoyou_summary}`, btnText: '核对入账', action: `window.openVerifyQaDrawer(${r.id})` });
     });
     state.admin.assignments.filter((x) => x.status === 'FIRST_PIECE_TRIAL' && x.first_piece_status === 'SUBMITTED').forEach((x) => {
-      queue.push({ badge: '待点绿灯', pillClass: 'pill-amber', dotClass: 'dot-amber', title: `${x.agent_name} · 首件待审核`, meta: `${x.project_title} · ${x.code}`, btnText: '审核', action: `window.openReviewFPDrawer(${x.id})` });
+      queue.push({ group: 'dispatch', icon: SVG.activity, tone: 'tone-blue', badge: '首件待审', pillClass: 'pill-blue', dotClass: 'dot-blue', title: `${x.agent_name} · 已交首件样本`, meta: `${x.project_title}（${x.code}）`, btnText: '审核绿灯', action: `window.openReviewFPDrawer(${x.id})` });
+    });
+    state.admin.assignments.filter((x) => x.status === 'PENDING_APPROVAL').forEach((x) => {
+      queue.push({ group: 'dispatch', icon: SVG.clipboard, tone: 'tone-blue', badge: '配额认领', pillClass: 'pill-blue', dotClass: 'dot-blue', title: `${x.agent_name} · 申领 ${x.quota_hours_requested}h`, meta: `${x.project_code} · ${x.code}`, btnText: '审批绑号', action: `window.openApproveAsgDrawer(${x.id})` });
+    });
+    state.admin.scenes.filter((x) => x.tier === 'PENDING_REVIEW').forEach((x) => {
+      queue.push({ group: 'ops', icon: SVG.layers, tone: 'tone-amber', badge: '场景初筛', pillClass: 'pill-amber', dotClass: 'dot-amber', title: `${x.province}${x.city} · ${x.category}（${x.estimated_device_capacity} 机位）`, meta: `${x.code} · ${x.real_store_name}`, btnText: '初筛分层', action: `window.openSceneTriageDrawer(${x.id})` });
     });
 
+    const filteredQueue = state.queueFilter === 'all' ? queue : queue.filter((q) => q.group === state.queueFilter);
     const pendingReviews = (s.assignments_pending || 0) + (s.first_piece_pending || 0);
     const pendingSettle = (s.xiaoyou_pending_check || 0) + (s.logs_ready_to_settle || 0);
 
     $('#wsContent').innerHTML = `
-      <section class="section-block">
-        <div class="section-head">
-          <div class="section-title"><span class="section-step">01</span> 核心盘子</div>
-          <span class="section-hint">点击任意卡片直达对应模块</span>
+      <div class="metric-ribbon">
+        <div class="metric-cell" onclick="window.navGo('resources','projects')">
+          <div class="metric-head">
+            <span class="metric-label">开放配额总池</span>
+            <span class="status-pill pill-blue">${allocPct}% 已分配</span>
+          </div>
+          <div class="metric-val">${Number(s.total_quota_pool || 0).toLocaleString()}h</div>
+          <div class="metric-meter"><span class="meter-blue" style="width:${Math.max(8, allocPct)}%"></span></div>
+          <div class="metric-foot"><span>在跑项目 <strong>${s.open_compliant_projects || 0}</strong> 个</span><span>代理 <strong>${s.active_agents || 0}</strong> 家</span></div>
         </div>
-        <div class="kpi-row-4">
-          <div class="kpi-card" onclick="window.navGo('resources','projects')">
-            <div class="kpi-label">开放配额总池</div>
-            <div class="kpi-num accent">${Number(s.total_quota_pool || 0).toLocaleString()}h</div>
-            <div class="kpi-foot"><span>在跑 <strong>${s.open_compliant_projects || 0}</strong> 项</span><span>代理 ${s.active_agents || 0} 家</span></div>
+
+        <div class="metric-cell" onclick="window.navGo('dispatch','first_piece')">
+          <div class="metric-head">
+            <span class="metric-label">派单与首件审批</span>
+            <span class="status-pill ${pendingReviews ? 'pill-amber' : 'pill-green'}">${pendingReviews ? '待办' : '已清空'}</span>
           </div>
-          <div class="kpi-card ${pendingReviews ? 'is-priority' : ''}" onclick="window.navGo('dispatch','first_piece')">
-            <div class="kpi-label">待审认领与首件</div>
-            <div class="kpi-num ${pendingReviews ? 'amber' : ''}">${pendingReviews}</div>
-            <div class="kpi-foot"><span>认领 ${s.assignments_pending || 0}</span><span>首件 <strong>${s.first_piece_pending || 0}</strong></span></div>
-          </div>
-          <div class="kpi-card ${pendingSettle ? 'is-priority' : ''}" onclick="window.navGo('finance','xiaoyou_qa')">
-            <div class="kpi-label">待核账与待打款</div>
-            <div class="kpi-num ${pendingSettle ? 'amber' : ''}">${pendingSettle}</div>
-            <div class="kpi-foot"><span>回流待核 <strong>${s.xiaoyou_pending_check || 0}</strong></span><span>待结 ${s.logs_ready_to_settle || 0}</span></div>
-          </div>
-          <div class="kpi-card ${s.escalations_open ? 'is-priority' : ''}" onclick="window.navGo('agents','escalations')">
-            <div class="kpi-label">异常工单</div>
-            <div class="kpi-num ${s.escalations_open ? 'red' : ''}">${s.escalations_open || 0}</div>
-            <div class="kpi-foot"><span>待筛场景 ${s.scenes_pending || 0}</span><span>绿灯 ${s.green_light_active || 0} 单</span></div>
-          </div>
+          <div class="metric-val">${pendingReviews}</div>
+          <div class="metric-meter"><span class="${pendingReviews ? 'meter-amber' : 'meter-emerald'}" style="width:${pendingReviews ? 65 : 100}%"></span></div>
+          <div class="metric-foot"><span>认领待审 <strong>${s.assignments_pending || 0}</strong></span><span>首件待审 <strong>${s.first_piece_pending || 0}</strong></span></div>
         </div>
-      </section>
+
+        <div class="metric-cell" onclick="window.navGo('finance','xiaoyou_qa')">
+          <div class="metric-head">
+            <span class="metric-label">回流核对与待结</span>
+            <span class="status-pill ${pendingSettle ? 'pill-amber' : 'pill-green'}">${pendingSettle ? '待核销' : '已对齐'}</span>
+          </div>
+          <div class="metric-val">${pendingSettle}</div>
+          <div class="metric-meter"><span class="${pendingSettle ? 'meter-amber' : 'meter-emerald'}" style="width:${pendingSettle ? 60 : 100}%"></span></div>
+          <div class="metric-foot"><span>小优待核 <strong>${s.xiaoyou_pending_check || 0}</strong></span><span>待打款 <strong>${s.logs_ready_to_settle || 0}</strong></span></div>
+        </div>
+
+        <div class="metric-cell" onclick="window.navGo('agents','escalations')">
+          <div class="metric-head">
+            <span class="metric-label">督导异常工单</span>
+            <span class="status-pill ${s.escalations_open ? 'pill-red' : 'pill-green'}">${s.escalations_open ? '需介入' : '平稳'}</span>
+          </div>
+          <div class="metric-val">${s.escalations_open || 0}</div>
+          <div class="metric-meter"><span class="${s.escalations_open ? 'meter-rose' : 'meter-emerald'}" style="width:${s.escalations_open ? 75 : 100}%"></span></div>
+          <div class="metric-foot"><span>待筛场景 <strong>${s.scenes_pending || 0}</strong></span><span>绿灯运行 <strong>${s.green_light_active || 0}</strong> 单</span></div>
+        </div>
+      </div>
 
       <div class="overview-split">
-        <div class="stack-lg">
-          <section class="section-block">
-            <div class="section-head">
-              <div class="section-title"><span class="section-step">02</span> 今日待您拍板（${queue.length}）</div>
-              <span class="section-hint">按紧急程度排序</span>
+        <div class="stack-md">
+          <div class="panel">
+            <div class="panel-header">
+              <div class="panel-title">待拍板事项工作台 <span class="badge-quiet num">${filteredQueue.length}</span></div>
+              <div class="seg-pills">
+                <button class="seg-pill ${state.queueFilter === 'all' ? 'active' : ''}" onclick="window.setQueueFilter('all')">全部 (${queue.length})</button>
+                <button class="seg-pill ${state.queueFilter === 'ops' ? 'active' : ''}" onclick="window.setQueueFilter('ops')">工单与场景</button>
+                <button class="seg-pill ${state.queueFilter === 'dispatch' ? 'active' : ''}" onclick="window.setQueueFilter('dispatch')">配额与首件</button>
+                <button class="seg-pill ${state.queueFilter === 'qa' ? 'active' : ''}" onclick="window.setQueueFilter('qa')">QA回流</button>
+              </div>
             </div>
-            <div class="panel">
-              ${queue.length ? `
-                <div class="queue-list">
-                  ${queue.slice(0, 6).map((q) => `
-                    <div class="queue-row">
+            ${filteredQueue.length ? `
+              <div class="queue-list">
+                ${filteredQueue.slice(0, 6).map((q) => `
+                  <div class="queue-row">
+                    <div class="queue-left">
+                      <div class="queue-avatar ${q.tone}">${q.icon}</div>
                       <div style="min-width:0;">
                         <div class="row-gap">
-                          <span class="status-pill ${q.pillClass}"><span class="dot ${q.dotClass}"></span>${q.badge}</span>
                           <span class="queue-title">${esc(q.title)}</span>
+                          <span class="status-pill ${q.pillClass}"><span class="dot ${q.dotClass}"></span>${q.badge}</span>
                         </div>
                         <div class="queue-meta">${esc(q.meta)}</div>
                       </div>
-                      <button class="btn btn-sm btn-secondary" onclick="${q.action}">${q.btnText}</button>
                     </div>
-                  `).join('')}
-                </div>
-              ` : '<div class="panel-body muted small">当前全部处理完毕，暂无待办</div>'}
-            </div>
-          </section>
-
-          <section class="section-block">
-            <div class="section-head">
-              <div class="section-title"><span class="section-step">03</span> 在跑项目进度</div>
-              <button class="btn btn-sm btn-ghost" onclick="window.navGo('resources','projects')">全部项目 →</button>
-            </div>
-            <div class="panel">
-              <div class="panel-body stack-md">
-                ${prjs.map((p) => `
-                  <div class="row-between" style="gap:16px;">
-                    <div style="flex:1;min-width:220px;">
-                      <div class="row-gap" style="margin-bottom:6px;">
-                        <span class="mono">${esc(p.code)}</span>
-                        <strong style="font-size:13.5px;font-weight:600;">${esc(p.title)}</strong>
-                        <span class="badge-quiet">${esc(p.current_rule_version)}</span>
-                      </div>
-                      ${quotaProgressHtml(p.total_quota_hours, p.allocated_hours, p.delivered_valid_hours)}
-                    </div>
-                    <button class="btn btn-sm btn-secondary" onclick="window.openRulePublishDrawer(${p.id})">发新规</button>
+                    <button class="btn btn-sm btn-secondary" onclick="${q.action}">${q.btnText}</button>
                   </div>
                 `).join('')}
               </div>
+            ` : '<div class="panel-body muted small">当前筛选分类下暂无待处理事项</div>'}
+          </div>
+
+          <div class="panel">
+            <div class="panel-header">
+              <div class="panel-title">在跑整包项目配额矩阵</div>
+              <button class="btn btn-sm btn-ghost" onclick="window.navGo('resources','projects')">管理项目池</button>
             </div>
-          </section>
+            <div>
+              ${prjs.map((p) => `
+                <div class="project-matrix-row">
+                  <div style="flex:1;min-width:0;">
+                    <div style="display:flex;justify-content:space-between;align-items:center;gap:12px;margin-bottom:8px;">
+                      <div style="display:flex;align-items:center;gap:8px;min-width:0;">
+                        <span class="mono" style="flex-shrink:0;">${esc(p.code)}</span>
+                        <strong style="font-size:13.5px;font-weight:600;white-space:nowrap;overflow:hidden;text-overflow:ellipsis;">${esc(p.title)}</strong>
+                      </div>
+                      <span class="badge-quiet" style="flex-shrink:0;">${esc(p.current_rule_version)} · ${fmtMoney(p.agent_rate_own_scene_cny)}/h</span>
+                    </div>
+                    ${quotaProgressHtml(p.total_quota_hours, p.allocated_hours, p.delivered_valid_hours)}
+                  </div>
+                  <button class="btn btn-sm btn-secondary" onclick="window.openRulePublishDrawer(${p.id})">发布新规</button>
+                </div>
+              `).join('')}
+            </div>
+          </div>
         </div>
 
-        <section class="section-block">
-          <div class="section-head">
-            <div class="section-title"><span class="section-step">04</span> 已核三方账务</div>
-            <span class="badge-quiet num">${sumValidH.toFixed(1)}h 有效</span>
-          </div>
+        <div class="stack-md">
           <div class="panel">
-            <div class="finance-hero">
-              <div>
-                <div class="finance-hero-label">凌矩税前留存毛利</div>
-                <div class="finance-hero-val">${fmtMoney(sumMargin)}</div>
+            <div class="panel-header">
+              <div class="panel-title">已确认批次三方分账</div>
+              <span class="badge-quiet num">${sumValidH.toFixed(1)}h 已核有效</span>
+            </div>
+            <div class="waterfall-hero">
+              <div class="waterfall-kicker">
+                <span>凌矩税前留存毛利</span>
+                <span class="status-pill pill-green">${marginRateText}</span>
               </div>
-              <button class="btn btn-sm btn-secondary" onclick="window.navGo('finance','all_logs')">看明细</button>
+              <div class="waterfall-amount-row">
+                <div class="waterfall-val">${fmtMoney(sumMargin)}</div>
+                <button class="btn btn-sm btn-secondary" onclick="window.navGo('finance','all_logs')">对账台账</button>
+              </div>
+              <div class="waterfall-stack" title="蓝色：代理净付 ｜ 橙色：场地与销项税费 ｜ 绿色：税前留存毛利">
+                <span class="wf-seg-agent" style="width:${pctAgent}%"></span>
+                <span class="wf-seg-venue" style="width:${pctTaxVenue}%"></span>
+                <span class="wf-seg-margin" style="width:${pctMargin}%"></span>
+              </div>
             </div>
             <div class="panel-body stack-md">
               <div class="kv-list">
-                <div class="kv-row"><span class="kv-label">上游有效营收</span><span class="kv-val">${fmtMoney(sumUpGross)}</span></div>
-                <div class="kv-row"><span class="kv-label">应付认证代理</span><span class="kv-val">${fmtMoney(sumAgentNet)}</span></div>
-                <div class="kv-row"><span class="kv-label">第三方场地费</span><span class="kv-val">${fmtMoney(sumVenue)}</span></div>
+                <div class="kv-row">
+                  <span class="kv-label"><span class="swatch swatch-slate"></span>上游有效含税营收</span>
+                  <span class="kv-val">${fmtMoney(sumUpGross)}</span>
+                </div>
+                <div class="kv-row">
+                  <span class="kv-label"><span class="swatch swatch-blue"></span>应付认证代理（${pctAgent}%）</span>
+                  <span class="kv-val">${fmtMoney(sumAgentNet)}</span>
+                </div>
+                <div class="kv-row">
+                  <span class="kv-label"><span class="swatch swatch-amber"></span>场地与销项税费（${pctTaxVenue}%）</span>
+                  <span class="kv-val">${fmtMoney(sumTaxAndVenue)}</span>
+                </div>
+                <div class="kv-row">
+                  <span class="kv-label"><span class="swatch swatch-emerald"></span>凌矩税前留存毛利（${pctMargin}%）</span>
+                  <span class="kv-val" style="color:var(--emerald);">${fmtMoney(sumMargin)}</span>
+                </div>
               </div>
 
               <details class="rule-fold">
                 <summary>
-                  <span><span class="dot dot-emerald" style="display:inline-block;margin-right:6px;"></span>系统风控硬锁运行中</span>
-                  <span class="muted small">3 条保护</span>
+                  <span><span class="dot dot-emerald" style="display:inline-block;margin-right:6px;"></span>风控与商业隔离硬锁已开启</span>
+                  <span class="fold-hint"></span>
                 </summary>
-                <div class="fold-body stack-sm">
-                  <div>• 小优回流自动剥离甲方真名与我方底价</div>
-                  <div>• 未过首件或未签新规禁止上报批量日报</div>
-                  <div>• 标记已打款强校验公户银行回单号</div>
+                <div class="fold-body stack-xs">
+                  <div>• 代理端自动屏蔽甲方名称、上游底价及 S1 标杆场景池</div>
+                  <div>• 强制通过 1–2h 首件样本绿灯并签收新规后才开放批量日报</div>
+                  <div>• 财务核销标记“已打款”强制校验对公银行回单号</div>
                 </div>
               </details>
             </div>
           </div>
-        </section>
+        </div>
       </div>
     `;
     return;
@@ -809,8 +862,8 @@ function renderAgentPage() {
 
   if (state.module === 'overview') {
     $('#wsTitle').textContent = `${u.display_name} · 工作台`;
-    $('#wsSub').textContent = '先看在手交付与待签新规，再去项目池认领配额';
-    $('#wsActions').innerHTML = `<button class="btn btn-primary" onclick="window.navGo('hall','projects')">领新项目配额 ${SVG.arrowRight}</button>`;
+    $('#wsSub').textContent = '在手项目执行进度、待签收新规与 QA 预估结算视图';
+    $('#wsActions').innerHTML = `<button class="btn btn-primary" onclick="window.navGo('hall','projects')">申领项目配额</button>`;
 
     const asgs = state.agent.assignments;
     const qaReps = state.agent.qaReports;
@@ -818,74 +871,85 @@ function renderAgentPage() {
     const sumEstNet = qaReps.reduce((s, r) => s + Number(r.estimated_agent_net_cny || 0), 0);
     const sumSettled = logs.filter((l) => l.settlement_stage === 'SETTLED_PAID').reduce((s, l) => s + Number(l.agent_net_payable_cny || 0), 0);
     const unackedCount = asgs.filter((a) => a.latest_revision && !a.latest_revision.acked_by_me).length;
+    const greenCount = asgs.filter((a) => a.status === 'BATCH_GREEN_LIGHT').length;
+    const settleRatio = sumEstNet > 0 ? Math.min(100, Math.round((sumSettled / sumEstNet) * 100)) : 0;
 
     $('#wsContent').innerHTML = `
-      <section class="section-block">
-        <div class="section-head">
-          <div class="section-title"><span class="section-step">01</span> 交付概览</div>
-          <span class="section-hint">点击卡片进入对应页面</span>
+      <div class="metric-ribbon cols-3">
+        <div class="metric-cell" onclick="window.navGo('hall','projects')">
+          <div class="metric-head">
+            <span class="metric-label">开放合规项目池</span>
+            <span class="status-pill pill-blue">可认领</span>
+          </div>
+          <div class="metric-val">${state.agent.projects.length}</div>
+          <div class="metric-meter"><span class="meter-blue" style="width:72%"></span></div>
+          <div class="metric-foot"><span>可用脱敏场景 <strong>${state.agent.scenes.length}</strong> 个</span><span>进入项目池</span></div>
         </div>
-        <div class="kpi-row-3">
-          <div class="kpi-card" onclick="window.navGo('hall','projects')">
-            <div class="kpi-label">开放合规项目</div>
-            <div class="kpi-num accent">${state.agent.projects.length}</div>
-            <div class="kpi-foot"><span>可用脱敏场景 <strong>${state.agent.scenes.length}</strong> 个</span><span>去申领 →</span></div>
+
+        <div class="metric-cell" onclick="window.navGo('delivery','batch')">
+          <div class="metric-head">
+            <span class="metric-label">在手交付派单</span>
+            <span class="status-pill ${unackedCount ? 'pill-amber' : 'pill-green'}">${unackedCount ? `${unackedCount} 项新规待签` : `${greenCount} 单绿灯运行`}</span>
           </div>
-          <div class="kpi-card ${unackedCount ? 'is-priority' : ''}" onclick="window.navGo('delivery','batch')">
-            <div class="kpi-label">已承接派单</div>
-            <div class="kpi-num ${unackedCount ? 'amber' : ''}">${asgs.length}</div>
-            <div class="kpi-foot"><span>待签新规 <strong>${unackedCount}</strong> 项</span><span>去交付 →</span></div>
-          </div>
-          <div class="kpi-card" onclick="window.navGo('bills','qa_eval')">
-            <div class="kpi-label">QA 预估净收益</div>
-            <div class="kpi-num accent">${fmtMoney(sumEstNet)}</div>
-            <div class="kpi-foot"><span>已实结到账 <strong>${fmtMoney(sumSettled)}</strong></span><span>查明细 →</span></div>
-          </div>
+          <div class="metric-val">${asgs.length}</div>
+          <div class="metric-meter"><span class="${unackedCount ? 'meter-amber' : 'meter-emerald'}" style="width:${asgs.length ? 80 : 15}%"></span></div>
+          <div class="metric-foot"><span>绿灯批量 <strong>${greenCount}</strong> 单</span><span>进入交付台</span></div>
         </div>
-      </section>
+
+        <div class="metric-cell" onclick="window.navGo('bills','qa_eval')">
+          <div class="metric-head">
+            <span class="metric-label">QA 预估净收益</span>
+            <span class="status-pill pill-green">实结 ${fmtMoney(sumSettled)}</span>
+          </div>
+          <div class="metric-val">${fmtMoney(sumEstNet)}</div>
+          <div class="metric-meter"><span class="meter-emerald" style="width:${Math.max(12, settleRatio)}%"></span></div>
+          <div class="metric-foot"><span>评估批次 <strong>${qaReps.length}</strong> 笔</span><span>查看失格诊断</span></div>
+        </div>
+      </div>
 
       <div class="overview-split">
-        <section class="section-block">
-          <div class="section-head">
-            <div class="section-title"><span class="section-step">02</span> 当前承接项目</div>
-            <button class="btn btn-sm btn-ghost" onclick="window.navGo('delivery','batch')">全部派单 →</button>
+        <div class="panel">
+          <div class="panel-header">
+            <div class="panel-title">当前承接项目执行台 <span class="badge-quiet num">${asgs.length}</span></div>
+            <button class="btn btn-sm btn-ghost" onclick="window.navGo('delivery','batch')">全部派单</button>
           </div>
-          <div class="panel">
-            ${asgs.length ? `
-              <div class="queue-list">
-                ${asgs.map((a) => `
-                  <div class="queue-row">
+          ${asgs.length ? `
+            <div class="queue-list">
+              ${asgs.map((a) => `
+                <div class="queue-row">
+                  <div class="queue-left">
+                    <div class="queue-avatar ${a.status === 'BATCH_GREEN_LIGHT' ? 'tone-emerald' : 'tone-blue'}">${SVG.clipboard}</div>
                     <div style="min-width:0;">
                       <div class="row-gap">
                         <span class="queue-title">${esc(a.project_title)}</span>
                         ${pillHtml(LABELS.asg_status, a.status)}
                       </div>
-                      <div class="queue-meta">配额 ${a.quota_hours_approved || a.quota_hours_requested}h · 绑定设备 ${a.bound_device_ids.length} 台 · 规则 ${esc(a.current_rule_version)}</div>
+                      <div class="queue-meta">配额 ${a.quota_hours_approved || a.quota_hours_requested}h · 绑定设备 ${a.bound_device_ids.length} 台 · 净价 ${fmtMoney(a.applied_agent_rate_cny)}/h · 规则 ${esc(a.current_rule_version)}</div>
                     </div>
+                  </div>
+                  <div class="row-gap">
                     <button class="btn btn-sm btn-secondary" onclick="window.openXiaoYouChatDrawer(${a.project_id}, '${esc(a.project_title)}')">问小优</button>
                   </div>
-                `).join('')}
-              </div>
-            ` : '<div class="panel-body muted small">暂无承接项目，点击右上角前往项目池申领</div>'}
-          </div>
-        </section>
+                </div>
+              `).join('')}
+            </div>
+          ` : '<div class="panel-body muted small">暂无承接项目，点击右上角前往项目池申领配额</div>'}
+        </div>
 
-        <section class="section-block">
-          <div class="section-head">
-            <div class="section-title"><span class="section-step">03</span> 结算资质档案</div>
+        <div class="panel">
+          <div class="panel-header">
+            <div class="panel-title">结算资质与费率档案</div>
             ${pillHtml(LABELS.deposit_status, u.deposit_status)}
           </div>
-          <div class="panel">
-            <div class="panel-body">
-              <div class="kv-list">
-                <div class="kv-row"><span class="kv-label">服务城市</span><span class="kv-val">${esc(u.city || '未填')}</span></div>
-                <div class="kv-row"><span class="kv-label">开票主体</span><span class="kv-val">${LABELS.entity_type[u.entity_type] || u.entity_type}</span></div>
-                <div class="kv-row"><span class="kv-label">代征扣税率</span><span class="kv-val">${(Number(u.tax_deduction_rate || 0) * 100).toFixed(1)}%</span></div>
-                <div class="kv-row"><span class="kv-label">对账查看口径</span><span class="kv-val accent">仅在本平台核对评估</span></div>
-              </div>
+          <div class="panel-body">
+            <div class="kv-list">
+              <div class="kv-row"><span class="kv-label"><span class="swatch swatch-blue"></span>服务城市</span><span class="kv-val">${esc(u.city || '未填')}</span></div>
+              <div class="kv-row"><span class="kv-label"><span class="swatch swatch-slate"></span>开票主体</span><span class="kv-val">${LABELS.entity_type[u.entity_type] || u.entity_type}</span></div>
+              <div class="kv-row"><span class="kv-label"><span class="swatch swatch-amber"></span>代征扣税率</span><span class="kv-val">${(Number(u.tax_deduction_rate || 0) * 100).toFixed(1)}%</span></div>
+              <div class="kv-row"><span class="kv-label"><span class="swatch swatch-emerald"></span>QA 对账口径</span><span class="kv-val" style="color:var(--emerald);">本平台独立同步核验</span></div>
             </div>
           </div>
-        </section>
+        </div>
       </div>
     `;
     return;
@@ -1114,6 +1178,7 @@ function renderAgentPage() {
 
 // ================= DRAWERS & ACTIONS =================
 window.navGo = go;
+window.setQueueFilter = (f) => { state.queueFilter = f; renderWorkspace(); };
 
 window.openChangePasswordDrawer = () => {
   openDrawer('修改登录密码', `
