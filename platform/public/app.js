@@ -372,9 +372,7 @@ function renderWorkspace() {
   `).join('');
   $$('#sideNav .nav-item').forEach((btn) => { btn.onclick = () => go(btn.dataset.mod); });
 
-  $('#topbarActions').innerHTML = state.user.role === 'admin'
-    ? `<button class="btn btn-sm btn-primary" onclick="window.openCreateProjectDrawer()">${SVG.plus}新建项目</button>`
-    : `<button class="btn btn-sm btn-secondary" onclick="window.navGo('hall','projects')">领项目配额 ${SVG.arrowRight}</button>`;
+  $('#topbarActions').innerHTML = '';
 
   const subBar = $('#subtabsBar');
   if (current.subtabs.length > 0) {
@@ -403,7 +401,7 @@ function renderAdminPage() {
 
   if (state.module === 'overview') {
     $('#wsTitle').textContent = '经营总览';
-    $('#wsSub').textContent = '实时整包配额进度、待拍板事项队列与三方核算摘要';
+    $('#wsSub').textContent = '先处理待拍板事项，再看项目进度与账务盘子';
     actions.innerHTML = `
       <button class="btn btn-secondary" onclick="window.openIngestQaDrawer()">${SVG.bot} 导入小优抓数</button>
       <button class="btn btn-primary" onclick="window.openCreateProjectDrawer()">${SVG.plus}新建整包项目</button>
@@ -421,121 +419,140 @@ function renderAdminPage() {
 
     const queue = [];
     state.admin.escalations.filter((e) => e.status !== 'RESOLVED').forEach((e) => {
-      queue.push({ badge: '异常工单', pillClass: 'pill-red', dotClass: 'dot-red', title: `${e.code} · ${e.agent_name}`, meta: e.summary, btnText: '处理', action: `window.openResolveEscalationDrawer(${e.id})` });
+      queue.push({ badge: '异常工单', pillClass: 'pill-red', dotClass: 'dot-red', title: `${e.agent_name} · ${e.code}`, meta: e.summary, btnText: '处理', action: `window.openResolveEscalationDrawer(${e.id})` });
     });
     state.admin.qaReports.filter((r) => r.verify_status === 'AI_SYNCED_PENDING_CHECK').forEach((r) => {
-      queue.push({ badge: '小优待核', pillClass: 'pill-amber', dotClass: 'dot-amber', title: `${r.code} · ${r.agent_name || '待指定归因'} · 有效 ${r.valid_hours}h · ${fmtMoney(r.estimated_agent_net_cny)}`, meta: `${r.report_date} · ${r.xiaoyou_summary}`, btnText: '核对', action: `window.openVerifyQaDrawer(${r.id})` });
+      queue.push({ badge: '小优待核', pillClass: 'pill-amber', dotClass: 'dot-amber', title: `${r.agent_name || '待归因'} · 有效 ${r.valid_hours}h · ${fmtMoney(r.estimated_agent_net_cny)}`, meta: `${r.report_date} · ${r.xiaoyou_summary}`, btnText: '核对', action: `window.openVerifyQaDrawer(${r.id})` });
     });
     state.admin.scenes.filter((x) => x.tier === 'PENDING_REVIEW').forEach((x) => {
       queue.push({ badge: '待筛场景', pillClass: 'pill-amber', dotClass: 'dot-amber', title: `${x.province}${x.city} · ${x.category} · ${x.estimated_device_capacity} 机位`, meta: `${x.code} · ${x.real_store_name}`, btnText: '初筛', action: `window.openSceneTriageDrawer(${x.id})` });
     });
     state.admin.assignments.filter((x) => x.status === 'PENDING_APPROVAL').forEach((x) => {
-      queue.push({ badge: '待审配额', pillClass: 'pill-amber', dotClass: 'dot-amber', title: `${x.agent_name} 申领 ${x.quota_hours_requested}h`, meta: `${x.code} · ${x.project_code}`, btnText: '审批', action: `window.openApproveAsgDrawer(${x.id})` });
+      queue.push({ badge: '待审配额', pillClass: 'pill-amber', dotClass: 'dot-amber', title: `${x.agent_name} · 申领 ${x.quota_hours_requested}h`, meta: `${x.project_code} · ${x.code}`, btnText: '审批', action: `window.openApproveAsgDrawer(${x.id})` });
     });
     state.admin.assignments.filter((x) => x.status === 'FIRST_PIECE_TRIAL' && x.first_piece_status === 'SUBMITTED').forEach((x) => {
-      queue.push({ badge: '待点绿灯', pillClass: 'pill-amber', dotClass: 'dot-amber', title: `${x.agent_name} · 已交首件样本`, meta: `${x.code} · ${x.project_title}`, btnText: '审核', action: `window.openReviewFPDrawer(${x.id})` });
+      queue.push({ badge: '待点绿灯', pillClass: 'pill-amber', dotClass: 'dot-amber', title: `${x.agent_name} · 首件待审核`, meta: `${x.project_title} · ${x.code}`, btnText: '审核', action: `window.openReviewFPDrawer(${x.id})` });
     });
 
+    const pendingReviews = (s.assignments_pending || 0) + (s.first_piece_pending || 0);
+    const pendingSettle = (s.xiaoyou_pending_check || 0) + (s.logs_ready_to_settle || 0);
+
     $('#wsContent').innerHTML = `
-      <div class="kpi-row-4">
-        <div class="kpi-card top-emerald" onclick="window.navGo('resources','projects')">
-          <div class="kpi-top"><span class="kpi-label">开放项目总池</span><span class="kpi-icon-box emerald">${SVG.layers}</span></div>
-          <div class="kpi-num accent">${Number(s.total_quota_pool || 0).toLocaleString()}h</div>
-          <div class="kpi-foot"><span>在跑项目 <strong>${s.open_compliant_projects || 0}</strong> 个</span><span>代理 <strong>${s.active_agents || 0}</strong> 家</span></div>
+      <section class="section-block">
+        <div class="section-head">
+          <div class="section-title"><span class="section-step">01</span> 核心盘子</div>
+          <span class="section-hint">点击任意卡片直达对应模块</span>
         </div>
-        <div class="kpi-card top-blue" onclick="window.navGo('dispatch','first_piece')">
-          <div class="kpi-top"><span class="kpi-label">待审配额与首件</span><span class="kpi-icon-box blue">${SVG.activity}</span></div>
-          <div class="kpi-num ${(s.assignments_pending + s.first_piece_pending) ? 'blue' : ''}">${(s.assignments_pending || 0) + (s.first_piece_pending || 0)}</div>
-          <div class="kpi-foot"><span>待锁单 ${s.assignments_pending || 0}</span><span>待点绿灯 <strong>${s.first_piece_pending || 0}</strong></span></div>
+        <div class="kpi-row-4">
+          <div class="kpi-card" onclick="window.navGo('resources','projects')">
+            <div class="kpi-label">开放配额总池</div>
+            <div class="kpi-num accent">${Number(s.total_quota_pool || 0).toLocaleString()}h</div>
+            <div class="kpi-foot"><span>在跑 <strong>${s.open_compliant_projects || 0}</strong> 项</span><span>代理 ${s.active_agents || 0} 家</span></div>
+          </div>
+          <div class="kpi-card ${pendingReviews ? 'is-priority' : ''}" onclick="window.navGo('dispatch','first_piece')">
+            <div class="kpi-label">待审认领与首件</div>
+            <div class="kpi-num ${pendingReviews ? 'amber' : ''}">${pendingReviews}</div>
+            <div class="kpi-foot"><span>认领 ${s.assignments_pending || 0}</span><span>首件 <strong>${s.first_piece_pending || 0}</strong></span></div>
+          </div>
+          <div class="kpi-card ${pendingSettle ? 'is-priority' : ''}" onclick="window.navGo('finance','xiaoyou_qa')">
+            <div class="kpi-label">待核账与待打款</div>
+            <div class="kpi-num ${pendingSettle ? 'amber' : ''}">${pendingSettle}</div>
+            <div class="kpi-foot"><span>回流待核 <strong>${s.xiaoyou_pending_check || 0}</strong></span><span>待结 ${s.logs_ready_to_settle || 0}</span></div>
+          </div>
+          <div class="kpi-card ${s.escalations_open ? 'is-priority' : ''}" onclick="window.navGo('agents','escalations')">
+            <div class="kpi-label">异常工单</div>
+            <div class="kpi-num ${s.escalations_open ? 'red' : ''}">${s.escalations_open || 0}</div>
+            <div class="kpi-foot"><span>待筛场景 ${s.scenes_pending || 0}</span><span>绿灯 ${s.green_light_active || 0} 单</span></div>
+          </div>
         </div>
-        <div class="kpi-card top-amber" onclick="window.navGo('finance','xiaoyou_qa')">
-          <div class="kpi-top"><span class="kpi-label">小优待核与待结</span><span class="kpi-icon-box amber">${SVG.wallet}</span></div>
-          <div class="kpi-num ${(s.xiaoyou_pending_check + s.logs_ready_to_settle) ? 'amber' : ''}">${(s.xiaoyou_pending_check || 0) + (s.logs_ready_to_settle || 0)}</div>
-          <div class="kpi-foot"><span>待核 <strong>${s.xiaoyou_pending_check || 0}</strong></span><span>待打款 ${s.logs_ready_to_settle || 0}</span></div>
-        </div>
-        <div class="kpi-card top-red" onclick="window.navGo('agents','escalations')">
-          <div class="kpi-top"><span class="kpi-label">待处理人工工单</span><span class="kpi-icon-box red">${SVG.bot}</span></div>
-          <div class="kpi-num ${s.escalations_open ? 'red' : 'accent'}">${s.escalations_open || 0}</div>
-          <div class="kpi-foot"><span>待筛场景 ${s.scenes_pending || 0}</span><span>绿灯运行 ${s.green_light_active || 0} 单</span></div>
-        </div>
-      </div>
+      </section>
 
       <div class="overview-split">
-        <div class="stack-md">
-          <div class="panel">
-            <div class="panel-header">
-              <div class="panel-title">待您拍板事项队列（${queue.length}）</div>
-              <span class="small muted">异常工单 · 回流核对 · 场景与首件</span>
+        <div class="stack-lg">
+          <section class="section-block">
+            <div class="section-head">
+              <div class="section-title"><span class="section-step">02</span> 今日待您拍板（${queue.length}）</div>
+              <span class="section-hint">按紧急程度排序</span>
             </div>
-            ${queue.length ? `
-              <div class="queue-list">
-                ${queue.slice(0, 6).map((q) => `
-                  <div class="queue-row">
-                    <div style="min-width:0;">
-                      <div class="row-gap">
-                        <span class="status-pill ${q.pillClass}"><span class="dot ${q.dotClass}"></span>${q.badge}</span>
-                        <span class="queue-title">${esc(q.title)}</span>
+            <div class="panel">
+              ${queue.length ? `
+                <div class="queue-list">
+                  ${queue.slice(0, 6).map((q) => `
+                    <div class="queue-row">
+                      <div style="min-width:0;">
+                        <div class="row-gap">
+                          <span class="status-pill ${q.pillClass}"><span class="dot ${q.dotClass}"></span>${q.badge}</span>
+                          <span class="queue-title">${esc(q.title)}</span>
+                        </div>
+                        <div class="queue-meta">${esc(q.meta)}</div>
                       </div>
-                      <div class="queue-meta">${esc(q.meta)}</div>
+                      <button class="btn btn-sm btn-secondary" onclick="${q.action}">${q.btnText}</button>
                     </div>
-                    <button class="btn btn-sm btn-secondary" onclick="${q.action}">${q.btnText}</button>
+                  `).join('')}
+                </div>
+              ` : '<div class="panel-body muted small">当前全部处理完毕，暂无待办</div>'}
+            </div>
+          </section>
+
+          <section class="section-block">
+            <div class="section-head">
+              <div class="section-title"><span class="section-step">03</span> 在跑项目进度</div>
+              <button class="btn btn-sm btn-ghost" onclick="window.navGo('resources','projects')">全部项目 →</button>
+            </div>
+            <div class="panel">
+              <div class="panel-body stack-md">
+                ${prjs.map((p) => `
+                  <div class="row-between" style="gap:16px;">
+                    <div style="flex:1;min-width:220px;">
+                      <div class="row-gap" style="margin-bottom:6px;">
+                        <span class="mono">${esc(p.code)}</span>
+                        <strong style="font-size:13.5px;font-weight:600;">${esc(p.title)}</strong>
+                        <span class="badge-quiet">${esc(p.current_rule_version)}</span>
+                      </div>
+                      ${quotaProgressHtml(p.total_quota_hours, p.allocated_hours, p.delivered_valid_hours)}
+                    </div>
+                    <button class="btn btn-sm btn-secondary" onclick="window.openRulePublishDrawer(${p.id})">发新规</button>
                   </div>
                 `).join('')}
               </div>
-            ` : '<div class="panel-body muted small">当前无待处理事项</div>'}
-          </div>
+            </div>
+          </section>
+        </div>
 
+        <section class="section-block">
+          <div class="section-head">
+            <div class="section-title"><span class="section-step">04</span> 已核三方账务</div>
+            <span class="badge-quiet num">${sumValidH.toFixed(1)}h 有效</span>
+          </div>
           <div class="panel">
-            <div class="panel-header">
-              <div class="panel-title">在跑整包项目配额进度</div>
-              <button class="btn btn-sm btn-ghost" onclick="window.navGo('resources','projects')">管理全部 →</button>
+            <div class="finance-hero">
+              <div>
+                <div class="finance-hero-label">凌矩税前留存毛利</div>
+                <div class="finance-hero-val">${fmtMoney(sumMargin)}</div>
+              </div>
+              <button class="btn btn-sm btn-secondary" onclick="window.navGo('finance','all_logs')">看明细</button>
             </div>
             <div class="panel-body stack-md">
-              ${prjs.map((p) => `
-                <div class="row-between" style="gap:16px;">
-                  <div style="flex:1;min-width:220px;">
-                    <div class="row-gap" style="margin-bottom:6px;">
-                      <span class="mono muted">${esc(p.code)}</span>
-                      <strong style="font-size:13.5px;">${esc(p.title)}</strong>
-                      <span class="status-pill pill-blue"><span class="dot dot-blue"></span>规则 ${esc(p.current_rule_version)}</span>
-                    </div>
-                    ${quotaProgressHtml(p.total_quota_hours, p.allocated_hours, p.delivered_valid_hours)}
-                  </div>
-                  <button class="btn btn-sm btn-secondary" onclick="window.openRulePublishDrawer(${p.id})">发布新规</button>
-                </div>
-              `).join('')}
-            </div>
-          </div>
-        </div>
-
-        <div class="stack-md">
-          <div class="panel">
-            <div class="panel-header">
-              <div class="panel-title">已确认批次三方核算</div>
-              <span class="badge-quiet num">${sumValidH.toFixed(1)} 有效h</span>
-            </div>
-            <div class="panel-body">
               <div class="kv-list">
-                <div class="kv-row"><span class="kv-label">上游有效含税营收</span><span class="kv-val">${fmtMoney(sumUpGross)}</span></div>
-                <div class="kv-row"><span class="kv-label">认证代理净应付</span><span class="kv-val">${fmtMoney(sumAgentNet)}</span></div>
-                <div class="kv-row"><span class="kv-label">第三方场景合作费</span><span class="kv-val">${fmtMoney(sumVenue)}</span></div>
+                <div class="kv-row"><span class="kv-label">上游有效营收</span><span class="kv-val">${fmtMoney(sumUpGross)}</span></div>
+                <div class="kv-row"><span class="kv-label">应付认证代理</span><span class="kv-val">${fmtMoney(sumAgentNet)}</span></div>
+                <div class="kv-row"><span class="kv-label">第三方场地费</span><span class="kv-val">${fmtMoney(sumVenue)}</span></div>
               </div>
-              <div class="kv-highlight">
-                <span class="kv-label">凌矩税前留存毛利</span>
-                <span class="kv-val">${fmtMoney(sumMargin)}</span>
-              </div>
-            </div>
-          </div>
 
-          <div class="panel">
-            <div class="panel-header"><div class="panel-title">系统风控硬锁状态</div><span class="status-pill pill-green"><span class="dot dot-emerald"></span>全部生效</span></div>
-            <div class="panel-body stack-sm">
-              <div class="guard-item"><span>小优回流剥离甲方名与底价</span><span class="status-pill pill-green"><span class="dot dot-emerald"></span>已隔离</span></div>
-              <div class="guard-item"><span>未过首件或未签新规禁报批量</span><span class="status-pill pill-blue"><span class="dot dot-blue"></span>HTTP 403/409</span></div>
-              <div class="guard-item"><span>打款结算强校验公户回单号</span><span class="status-pill pill-green"><span class="dot dot-emerald"></span>已强制</span></div>
+              <details class="rule-fold">
+                <summary>
+                  <span><span class="dot dot-emerald" style="display:inline-block;margin-right:6px;"></span>系统风控硬锁运行中</span>
+                  <span class="muted small">3 条保护</span>
+                </summary>
+                <div class="fold-body stack-sm">
+                  <div>• 小优回流自动剥离甲方真名与我方底价</div>
+                  <div>• 未过首件或未签新规禁止上报批量日报</div>
+                  <div>• 标记已打款强校验公户银行回单号</div>
+                </div>
+              </details>
             </div>
           </div>
-        </div>
+        </section>
       </div>
     `;
     return;
@@ -543,19 +560,21 @@ function renderAdminPage() {
 
   if (state.module === 'resources' && state.subtab === 'projects') {
     $('#wsTitle').textContent = '整包项目池';
-    $('#wsSub').textContent = '按 1,000–10,000h 项目池切分给代理；甲方改规则时由小优提炼并人工确认广播';
+    $('#wsSub').textContent = '管理项目配额切分、代理结算净价与规则广播';
     actions.innerHTML = `<button class="btn btn-primary" onclick="window.openCreateProjectDrawer()">${SVG.plus}新建整包项目</button>`;
     const projects = state.admin.projects;
     $('#wsContent').innerHTML = projects.length ? `
       <div class="stack-md">
         ${projects.map((p) => `
           <div class="entity-card">
-            <div class="row-between">
-              <div class="row-gap">
-                <span class="mono muted">${esc(p.code)}</span>
-                <span class="entity-title">${esc(p.title)}</span>
-                ${pillHtml(LABELS.compliance_path, p.compliance_path)}
-                <span class="badge-quiet">规则 ${esc(p.current_rule_version)}</span>
+            <div class="card-lead">
+              <div class="stack-sm">
+                <div class="row-gap">
+                  <span class="mono">${esc(p.code)}</span>
+                  ${pillHtml(LABELS.compliance_path, p.compliance_path)}
+                  <span class="badge-quiet">规则 ${esc(p.current_rule_version)}</span>
+                </div>
+                <div class="entity-title">${esc(p.title)}</div>
               </div>
               <div class="row-gap">
                 <button class="btn btn-sm btn-secondary" onclick="window.openRulePublishDrawer(${p.id})">发布规则变更</button>
@@ -563,10 +582,11 @@ function renderAdminPage() {
               </div>
             </div>
             ${quotaProgressHtml(p.total_quota_hours, p.allocated_hours, p.delivered_valid_hours)}
-            <div class="meta-strip">
-              <span>内部甲方：${esc(p.upstream_name_internal)} · 底价 ${fmtMoney(p.upstream_base_rate_cny)}/h</span>
-              <span class="num">代理净价：自带 ${fmtMoney(p.agent_rate_own_scene_cny)}/h ｜ 平台场景 ${fmtMoney(p.agent_rate_platform_scene_cny)}/h</span>
-              <span>${LABELS.portal_mode[p.upstream_portal_mode] || p.upstream_portal_mode}</span>
+            <div class="fact-strip">
+              <div><div class="fact-k">内部甲方</div><div class="fact-v">${esc(p.upstream_name_internal)}</div></div>
+              <div><div class="fact-k">上游底价</div><div class="fact-v">${fmtMoney(p.upstream_base_rate_cny)}/h</div></div>
+              <div><div class="fact-k">代理净价（自带/平台）</div><div class="fact-v">${fmtMoney(p.agent_rate_own_scene_cny)} / ${fmtMoney(p.agent_rate_platform_scene_cny)}</div></div>
+              <div><div class="fact-k">传片模式</div><div class="fact-v">${LABELS.portal_mode[p.upstream_portal_mode] || p.upstream_portal_mode}</div></div>
             </div>
           </div>
         `).join('')}
@@ -576,26 +596,27 @@ function renderAdminPage() {
   }
 
   if (state.module === 'resources' && state.subtab === 'scenes') {
-    $('#wsTitle').textContent = '全国场景双层池';
-    $('#wsSub').textContent = 'S2 常规储备脱敏上架供代理认领；S1 稀缺标杆仅总控可见';
+    $('#wsTitle').textContent = '全国场景池';
+    $('#wsSub').textContent = '初筛来料场地：S2 脱敏上架认领，S1 仅总控内部保留';
     const scenes = state.admin.scenes;
     $('#wsContent').innerHTML = scenes.length ? `
       <div class="stack-md">
         ${scenes.map((s) => `
           <div class="entity-card">
-            <div class="row-between">
-              <div class="row-gap">
-                <span class="mono muted">${esc(s.code)}</span>
-                <span class="entity-title">${esc(s.province)} ${esc(s.city)} ${esc(s.district)} · ${esc(s.category)}</span>
-                ${pillHtml(LABELS.scene_tier, s.tier)}
-                <span class="badge-quiet">${LABELS.scene_public[s.public_status] || s.public_status}</span>
+            <div class="card-lead">
+              <div class="stack-sm">
+                <div class="row-gap">
+                  <span class="mono">${esc(s.code)}</span>
+                  ${pillHtml(LABELS.scene_tier, s.tier)}
+                  <span class="badge-quiet">${LABELS.scene_public[s.public_status] || s.public_status}</span>
+                </div>
+                <div class="entity-title">${esc(s.province)} ${esc(s.city)} ${esc(s.district)} · ${esc(s.category)}（${s.estimated_device_capacity} 机位）</div>
               </div>
               <button class="btn btn-sm btn-secondary" onclick="window.openSceneTriageDrawer(${s.id})">初筛与分层</button>
             </div>
-            <div class="small" style="color:var(--text-secondary);">${esc(s.daily_work_desc)}</div>
+            <div class="small muted">${esc(s.daily_work_desc)}</div>
             <div class="meta-strip">
-              <span>机位容量 ${s.estimated_device_capacity} 台</span>
-              <span>保密信息：${esc(s.real_store_name)}（${esc(s.real_contact_name)} ${esc(s.real_contact_phone)}）</span>
+              <span>保密信息：<strong>${esc(s.real_store_name)}</strong>（${esc(s.real_contact_name)} ${esc(s.real_contact_phone)}）</span>
             </div>
           </div>
         `).join('')}
@@ -605,8 +626,8 @@ function renderAdminPage() {
   }
 
   if (state.module === 'dispatch') {
-    $('#wsTitle').textContent = '派单与设备归因绑定';
-    $('#wsSub').textContent = '审批锁单时绑定受限传片子账号与设备编号，用于小优回流精准归因';
+    $('#wsTitle').textContent = '派单与设备归因';
+    $('#wsSub').textContent = '审批配额时绑定传片子账号与设备号，核准首件后开启批量绿灯';
     let list = state.admin.assignments;
     if (state.subtab === 'pending') list = list.filter((a) => a.status === 'PENDING_APPROVAL');
     if (state.subtab === 'first_piece') list = list.filter((a) => a.status === 'FIRST_PIECE_TRIAL' && a.first_piece_status === 'SUBMITTED');
@@ -617,28 +638,27 @@ function renderAdminPage() {
           const devs = JSON.parse(a.bound_device_ids_json || '[]');
           return `
             <div class="entity-card">
-              <div class="row-between">
-                <div class="row-gap">
-                  <span class="mono muted">${esc(a.code)}</span>
-                  <span class="entity-title">${esc(a.agent_name)}</span>
-                  ${pillHtml(LABELS.asg_status, a.status)}
-                  <span class="badge-quiet">${LABELS.fp_status[a.first_piece_status] || a.first_piece_status}</span>
+              <div class="card-lead">
+                <div class="stack-sm">
+                  <div class="row-gap">
+                    <span class="mono">${esc(a.code)}</span>
+                    ${pillHtml(LABELS.asg_status, a.status)}
+                    <span class="badge-quiet">${LABELS.fp_status[a.first_piece_status] || a.first_piece_status}</span>
+                  </div>
+                  <div class="entity-title">${esc(a.agent_name)} · ${esc(a.project_title)}</div>
                 </div>
                 <div class="row-gap">
                   ${a.status === 'PENDING_APPROVAL' ? `<button class="btn btn-sm btn-primary" onclick="window.openApproveAsgDrawer(${a.id})">审批绑设备</button>` : ''}
                   ${a.status === 'FIRST_PIECE_TRIAL' && a.first_piece_status === 'SUBMITTED' ? `<button class="btn btn-sm btn-primary" onclick="window.openReviewFPDrawer(${a.id})">审核首件</button>` : ''}
                 </div>
               </div>
-              <div class="meta-strip">
-                <span>项目：${esc(a.project_title)}</span>
-                <span class="num">配额 ${a.quota_hours_approved || a.quota_hours_requested}h</span>
-                <span class="num">净价 ${fmtMoney(a.applied_agent_rate_cny)}/h</span>
-                <span>传片账号 <span class="mono">${esc(a.upstream_upload_account || '待配置')}</span></span>
+              <div class="fact-strip">
+                <div><div class="fact-k">配额小时</div><div class="fact-v">${a.quota_hours_approved || a.quota_hours_requested}h</div></div>
+                <div><div class="fact-k">代理净价</div><div class="fact-v">${fmtMoney(a.applied_agent_rate_cny)}/h</div></div>
+                <div><div class="fact-k">传片账号</div><div class="fact-v mono" style="color:var(--text);">${esc(a.upstream_upload_account || '待配置')}</div></div>
+                <div><div class="fact-k">归因设备</div><div class="fact-v">${devs.length ? `${devs.length} 台已绑` : '待绑定'}</div></div>
               </div>
-              <div class="row-gap">
-                <span class="small muted">归因设备：</span>
-                ${devs.length ? devs.map((d) => `<span class="device-chip">${esc(d)}</span>`).join('') : '<span class="small muted">待审批绑定</span>'}
-              </div>
+              ${devs.length ? `<div class="row-gap">${devs.map((d) => `<span class="device-chip">${esc(d)}</span>`).join('')}</div>` : ''}
             </div>
           `;
         }).join('')}
@@ -648,8 +668,8 @@ function renderAdminPage() {
   }
 
   if (state.module === 'finance' && state.subtab === 'xiaoyou_qa') {
-    $('#wsTitle').textContent = '小优上游 QA 回流核对';
-    $('#wsSub').textContent = '小优抓回甲方评估后自动匹配代理、翻译失格原因并测算预估净收益，人工核对后可直推背靠背对账';
+    $('#wsTitle').textContent = '小优上游 QA 回流';
+    $('#wsSub').textContent = '核对甲方有效小时与失格原因后直推对账台账';
     actions.innerHTML = `<button class="btn btn-primary" onclick="window.openIngestQaDrawer()">${SVG.bot} 导入小优抓数</button>`;
     const reps = state.admin.qaReports;
     $('#wsContent').innerHTML = reps.length ? `
@@ -658,32 +678,41 @@ function renderAdminPage() {
           const reasons = JSON.parse(r.invalid_reasons_json || '[]');
           return `
             <div class="entity-card">
-              <div class="row-between">
-                <div class="row-gap">
-                  <span class="mono muted">${esc(r.code)}</span>
-                  <span class="entity-title">${esc(r.agent_name || '待指定归因')}</span>
-                  ${pillHtml(LABELS.verify_status, r.verify_status)}
+              <div class="card-lead">
+                <div class="stack-sm">
+                  <div class="row-gap">
+                    <span class="mono">${esc(r.code)}</span>
+                    ${pillHtml(LABELS.verify_status, r.verify_status)}
+                    <span class="small muted">${esc(r.report_date)} · ${esc(r.project_code)}</span>
+                  </div>
+                  <div class="entity-title">${esc(r.agent_name || '待指定归因')}</div>
                 </div>
                 <div class="row-gap">
-                  <span class="num" style="font-weight:500;color:var(--accent);">预估代理净额 ${fmtMoney(r.estimated_agent_net_cny)}</span>
+                  <div class="price-focus">
+                    <div class="price-main">${fmtMoney(r.estimated_agent_net_cny)}</div>
+                    <div class="price-sub">预估代理净额</div>
+                  </div>
                   <button class="btn btn-sm btn-secondary" onclick="window.openVerifyQaDrawer(${r.id})">核对入账</button>
                 </div>
               </div>
-              <div class="meta-strip">
-                <span>${esc(r.report_date)}</span>
-                <span>${esc(r.project_code)}</span>
-                <span class="mono">${esc(r.matched_key)}</span>
-                <span class="num">收到 ${r.uploaded_hours}h · 有效 ${r.valid_hours}h · 无效 ${r.invalid_hours}h</span>
+              <div class="fact-strip">
+                <div><div class="fact-k">归因键</div><div class="fact-v mono" style="color:var(--text);">${esc(r.matched_key)}</div></div>
+                <div><div class="fact-k">收到上传</div><div class="fact-v">${r.uploaded_hours}h</div></div>
+                <div><div class="fact-k">确认有效</div><div class="fact-v accent">${r.valid_hours}h</div></div>
+                <div><div class="fact-k">无效扣减</div><div class="fact-v">${r.invalid_hours}h</div></div>
               </div>
               ${reasons.length ? `
-                <div class="bad-reason-list">
-                  ${reasons.map((b) => `
-                    <div class="bad-reason-item">
-                      <div class="bad-reason-head"><span>${esc(b.clip_ref)} · ${esc(b.category_zh)}</span><span class="mono small muted">${esc(b.raw_tag)}</span></div>
-                      <div class="bad-reason-tip">${esc(b.xiaoyou_plain_advice)}</div>
-                    </div>
-                  `).join('')}
-                </div>
+                <details class="rule-fold">
+                  <summary><span>查看 ${reasons.length} 项无效扣减原因与整改建议</span><span class="fold-hint"></span></summary>
+                  <div class="fold-body bad-reason-list">
+                    ${reasons.map((b) => `
+                      <div class="bad-reason-item">
+                        <div class="bad-reason-head"><span>${esc(b.clip_ref)} · ${esc(b.category_zh)}</span><span class="mono small">${esc(b.raw_tag)}</span></div>
+                        <div class="bad-reason-tip">${esc(b.xiaoyou_plain_advice)}</div>
+                      </div>
+                    `).join('')}
+                  </div>
+                </details>
               ` : ''}
             </div>
           `;
@@ -694,20 +723,20 @@ function renderAdminPage() {
   }
 
   if (state.module === 'finance' && state.subtab === 'all_logs') {
-    $('#wsTitle').textContent = '背靠背三方对账台账';
-    $('#wsSub').textContent = '按甲方确认有效小时核算；标记已打款必填公户回单号';
+    $('#wsTitle').textContent = '背靠背三方台账';
+    $('#wsSub').textContent = '按确认有效小时核算；标记已打款必填公户回单号';
     actions.innerHTML = `<a class="btn btn-secondary" href="/api/admin/logs/export.csv" download="lingju-settlement-ledger.csv">${SVG.download}导出 CSV</a>`;
     const list = state.admin.logs;
     $('#wsContent').innerHTML = list.length ? `
       <div class="table-card">
         <table>
-          <thead><tr><th>批次与代理</th><th>上传 / 有效</th><th>QA 与账期</th><th>三方金额拆解</th><th style="text-align:right;">操作</th></tr></thead>
+          <thead><tr><th>批次与代理</th><th>上传 / 有效</th><th>QA 与回款状态</th><th>三方拆解</th><th style="text-align:right;">操作</th></tr></thead>
           <tbody>
             ${list.map((l) => `<tr>
-              <td><div style="font-weight:500;">#${l.id} · ${esc(l.agent_name)}</div><div class="small muted"><span class="mono">${esc(l.assignment_code)}</span> · ${esc(l.log_date)} · ${LABELS.log_type[l.log_type] || l.log_type}</div></td>
-              <td class="num">上传 ${l.uploaded_hours}h<br/>有效 ${l.qa_valid_hours}h</td>
+              <td><div style="font-weight:600;">#${l.id} · ${esc(l.agent_name)}</div><div class="small muted"><span class="mono">${esc(l.assignment_code)}</span> · ${esc(l.log_date)} · ${LABELS.log_type[l.log_type] || l.log_type}</div></td>
+              <td class="num"><div>有效 ${l.qa_valid_hours}h</div><div class="small muted">上传 ${l.uploaded_hours}h</div></td>
               <td>${pillHtml(LABELS.qa_status, l.qa_status)}<div style="margin-top:6px;">${pillHtml(LABELS.settlement_stage, l.settlement_stage)}</div>${l.payout_receipt_ref ? `<div class="small muted mono" style="margin-top:4px;">${esc(l.payout_receipt_ref)}</div>` : ''}</td>
-              <td class="small num">代理净付 ${fmtMoney(l.financials.agent_net_payable_cny)}（税 ${fmtMoney(l.financials.agent_tax_deduction_cny)}）<br/>场地 ${fmtMoney(l.financials.venue_fee_cny)} · 留存 ${fmtMoney(l.financials.lingju_pre_overhead_margin_cny)}</td>
+              <td class="small num"><div>代理净付 <strong>${fmtMoney(l.financials.agent_net_payable_cny)}</strong>（税 ${fmtMoney(l.financials.agent_tax_deduction_cny)}）</div><div class="muted">场地 ${fmtMoney(l.financials.venue_fee_cny)} · 留存 ${fmtMoney(l.financials.lingju_pre_overhead_margin_cny)}</div></td>
               <td style="text-align:right;"><button class="btn btn-sm btn-secondary" onclick="window.openAdminLogDrawer(${l.id})">核销结算</button></td>
             </tr>`).join('')}
           </tbody>
@@ -718,23 +747,25 @@ function renderAdminPage() {
   }
 
   if (state.module === 'agents' && state.subtab === 'escalations') {
-    $('#wsTitle').textContent = '人工异常升级工单台';
-    $('#wsSub').textContent = '日常咨询由项目专属小优自动消化，涉及改价、申诉与连续异常由督导在此统一处理';
+    $('#wsTitle').textContent = '人工异常工单';
+    $('#wsSub').textContent = '处理代理申诉、调价申请与连续异常拦截';
     const tickets = state.admin.escalations;
     $('#wsContent').innerHTML = tickets.length ? `
       <div class="stack-md">
         ${tickets.map((t) => `
           <div class="entity-card">
-            <div class="row-between">
-              <div class="row-gap">
-                <span class="mono muted">${esc(t.code)}</span>
-                <span class="entity-title">${esc(t.agent_name)}</span>
-                <span class="status-pill ${t.status === 'RESOLVED' ? 'pill-green' : 'pill-red'}"><span class="dot ${t.status === 'RESOLVED' ? 'dot-emerald' : 'dot-red'}"></span>${t.status === 'RESOLVED' ? '已处理' : '待督导处理'}</span>
-                <span class="badge-quiet">${LABELS.esc_cat[t.category] || t.category}</span>
+            <div class="card-lead">
+              <div class="stack-sm">
+                <div class="row-gap">
+                  <span class="mono">${esc(t.code)}</span>
+                  <span class="status-pill ${t.status === 'RESOLVED' ? 'pill-green' : 'pill-red'}"><span class="dot ${t.status === 'RESOLVED' ? 'dot-emerald' : 'dot-red'}"></span>${t.status === 'RESOLVED' ? '已处理' : '待督导处理'}</span>
+                  <span class="badge-quiet">${LABELS.esc_cat[t.category] || t.category}</span>
+                </div>
+                <div class="entity-title">${esc(t.agent_name)}</div>
               </div>
               <button class="btn btn-sm btn-secondary" onclick="window.openResolveEscalationDrawer(${t.id})">${t.status === 'RESOLVED' ? '查看记录' : '处理答复'}</button>
             </div>
-            <div class="small" style="color:var(--text);">${esc(t.summary)}</div>
+            <div class="small" style="color:var(--text-secondary);">${esc(t.summary)}</div>
             ${t.resolution_note ? `<div class="unlock-bar">督导答复：${esc(t.resolution_note)}</div>` : ''}
           </div>
         `).join('')}
@@ -744,18 +775,18 @@ function renderAdminPage() {
   }
 
   if (state.module === 'agents' && state.subtab === 'list') {
-    $('#wsTitle').textContent = '认证代理发号库';
-    $('#wsSub').textContent = '仅准入验真的小团队、企业与地方团长';
+    $('#wsTitle').textContent = '认证代理库';
+    $('#wsSub').textContent = '总控发号与改密管理，不开放外部自主注册';
     actions.innerHTML = `<button class="btn btn-primary" onclick="window.openCreateAgentDrawer()">${SVG.plus}发放代理账号</button>`;
     const agents = state.admin.agents;
     $('#wsContent').innerHTML = agents.length ? `
       <div class="table-card">
         <table>
-          <thead><tr><th>代理团队与账号</th><th>城市与人数</th><th>主体与代征税</th><th>押金或担保</th><th>状态</th><th style="text-align:right;">管理</th></tr></thead>
+          <thead><tr><th>代理团队与账号</th><th>城市与人数</th><th>主体与代征税</th><th>押金担保</th><th>状态</th><th style="text-align:right;">管理</th></tr></thead>
           <tbody>
             ${agents.map((a) => `<tr>
-              <td><div style="font-weight:500;">${esc(a.display_name)}</div><div class="small muted mono">${esc(a.username)}</div></td>
-              <td>${esc(a.city || '未填')} · 验真 ${a.verified_headcount} 人</td>
+              <td><div style="font-weight:600;">${esc(a.display_name)}</div><div class="small muted mono">${esc(a.username)}</div></td>
+              <td>${esc(a.city || '未填')} · ${a.verified_headcount} 人</td>
               <td><div>${LABELS.entity_type[a.entity_type] || a.entity_type}</div><div class="small muted num">${(a.tax_deduction_rate * 100).toFixed(1)}%</div></td>
               <td>${pillHtml(LABELS.deposit_status, a.deposit_status)} <span class="small muted num">${fmtMoney(a.deposit_amount_cny)}</span></td>
               <td>${a.status === 'ACTIVE' ? '<span class="status-pill pill-green"><span class="dot dot-emerald"></span>正常</span>' : '<span class="status-pill pill-gray"><span class="dot dot-slate"></span>已暂停</span>'}</td>
@@ -777,9 +808,9 @@ function renderAgentPage() {
   const u = state.user;
 
   if (state.module === 'overview') {
-    $('#wsTitle').textContent = `${u.display_name} · 交付工作台`;
-    $('#wsSub').textContent = '在本平台完成整包项目认领、规则签收、专属小优答疑与上游 QA 预估收益核对';
-    $('#wsActions').innerHTML = `<button class="btn btn-primary" onclick="window.navGo('hall','projects')">浏览整包项目 ${SVG.arrowRight}</button>`;
+    $('#wsTitle').textContent = `${u.display_name} · 工作台`;
+    $('#wsSub').textContent = '先看在手交付与待签新规，再去项目池认领配额';
+    $('#wsActions').innerHTML = `<button class="btn btn-primary" onclick="window.navGo('hall','projects')">领新项目配额 ${SVG.arrowRight}</button>`;
 
     const asgs = state.agent.assignments;
     const qaReps = state.agent.qaReports;
@@ -789,59 +820,72 @@ function renderAgentPage() {
     const unackedCount = asgs.filter((a) => a.latest_revision && !a.latest_revision.acked_by_me).length;
 
     $('#wsContent').innerHTML = `
-      <div class="kpi-row-3">
-        <div class="kpi-card top-emerald" onclick="window.navGo('hall','projects')">
-          <div class="kpi-top"><span class="kpi-label">开放合规项目</span><span class="kpi-icon-box emerald">${SVG.compass}</span></div>
-          <div class="kpi-num accent">${state.agent.projects.length}</div>
-          <div class="kpi-foot"><span>可用脱敏场景 <strong>${state.agent.scenes.length}</strong> 个</span><span>点击领配额</span></div>
+      <section class="section-block">
+        <div class="section-head">
+          <div class="section-title"><span class="section-step">01</span> 交付概览</div>
+          <span class="section-hint">点击卡片进入对应页面</span>
         </div>
-        <div class="kpi-card top-blue" onclick="window.navGo('delivery','batch')">
-          <div class="kpi-top"><span class="kpi-label">已承接项目派单</span><span class="kpi-icon-box blue">${SVG.clipboard}</span></div>
-          <div class="kpi-num ${unackedCount ? 'amber' : 'blue'}">${asgs.length}</div>
-          <div class="kpi-foot"><span>待签新规 <strong>${unackedCount}</strong> 项</span><span>含专属项目小优</span></div>
+        <div class="kpi-row-3">
+          <div class="kpi-card" onclick="window.navGo('hall','projects')">
+            <div class="kpi-label">开放合规项目</div>
+            <div class="kpi-num accent">${state.agent.projects.length}</div>
+            <div class="kpi-foot"><span>可用脱敏场景 <strong>${state.agent.scenes.length}</strong> 个</span><span>去申领 →</span></div>
+          </div>
+          <div class="kpi-card ${unackedCount ? 'is-priority' : ''}" onclick="window.navGo('delivery','batch')">
+            <div class="kpi-label">已承接派单</div>
+            <div class="kpi-num ${unackedCount ? 'amber' : ''}">${asgs.length}</div>
+            <div class="kpi-foot"><span>待签新规 <strong>${unackedCount}</strong> 项</span><span>去交付 →</span></div>
+          </div>
+          <div class="kpi-card" onclick="window.navGo('bills','qa_eval')">
+            <div class="kpi-label">QA 预估净收益</div>
+            <div class="kpi-num accent">${fmtMoney(sumEstNet)}</div>
+            <div class="kpi-foot"><span>已实结到账 <strong>${fmtMoney(sumSettled)}</strong></span><span>查明细 →</span></div>
+          </div>
         </div>
-        <div class="kpi-card top-amber" onclick="window.navGo('bills','qa_eval')">
-          <div class="kpi-top"><span class="kpi-label">QA 预估净收益</span><span class="kpi-icon-box amber">${SVG.wallet}</span></div>
-          <div class="kpi-num accent">${fmtMoney(sumEstNet)}</div>
-          <div class="kpi-foot"><span>已实结到账 <strong>${fmtMoney(sumSettled)}</strong></span><span>查看失格诊断</span></div>
-        </div>
-      </div>
+      </section>
 
       <div class="overview-split">
-        <div class="panel">
-          <div class="panel-header">
-            <div class="panel-title">当前承接项目与进度</div>
-            <button class="btn btn-sm btn-ghost" onclick="window.navGo('delivery','batch')">进入交付页</button>
+        <section class="section-block">
+          <div class="section-head">
+            <div class="section-title"><span class="section-step">02</span> 当前承接项目</div>
+            <button class="btn btn-sm btn-ghost" onclick="window.navGo('delivery','batch')">全部派单 →</button>
           </div>
-          ${asgs.length ? `
-            <div class="queue-list">
-              ${asgs.map((a) => `
-                <div class="queue-row">
-                  <div style="min-width:0;">
-                    <div class="row-gap">
-                      <span class="queue-title">${esc(a.project_title)}</span>
-                      ${pillHtml(LABELS.asg_status, a.status)}
+          <div class="panel">
+            ${asgs.length ? `
+              <div class="queue-list">
+                ${asgs.map((a) => `
+                  <div class="queue-row">
+                    <div style="min-width:0;">
+                      <div class="row-gap">
+                        <span class="queue-title">${esc(a.project_title)}</span>
+                        ${pillHtml(LABELS.asg_status, a.status)}
+                      </div>
+                      <div class="queue-meta">配额 ${a.quota_hours_approved || a.quota_hours_requested}h · 绑定设备 ${a.bound_device_ids.length} 台 · 规则 ${esc(a.current_rule_version)}</div>
                     </div>
-                    <div class="queue-meta">配额 ${a.quota_hours_approved || a.quota_hours_requested}h · 绑定设备 ${a.bound_device_ids.length} 台 · 规则 ${esc(a.current_rule_version)}</div>
+                    <button class="btn btn-sm btn-secondary" onclick="window.openXiaoYouChatDrawer(${a.project_id}, '${esc(a.project_title)}')">问小优</button>
                   </div>
-                  <button class="btn btn-sm btn-secondary" onclick="window.openXiaoYouChatDrawer(${a.project_id}, '${esc(a.project_title)}')">问项目小优</button>
-                </div>
-              `).join('')}
-            </div>
-          ` : '<div class="panel-body muted small">暂无承接项目，点击右上角前往项目池申领配额</div>'}
-        </div>
+                `).join('')}
+              </div>
+            ` : '<div class="panel-body muted small">暂无承接项目，点击右上角前往项目池申领</div>'}
+          </div>
+        </section>
 
-        <div class="panel">
-          <div class="panel-header"><div class="panel-title">准入档案与隔离规则</div>${pillHtml(LABELS.deposit_status, u.deposit_status)}</div>
-          <div class="panel-body">
-            <div class="kv-list">
-              <div class="kv-row"><span class="kv-label">服务城市</span><span class="kv-val">${esc(u.city || '未填')}</span></div>
-              <div class="kv-row"><span class="kv-label">开票主体</span><span class="kv-val">${LABELS.entity_type[u.entity_type] || u.entity_type}</span></div>
-              <div class="kv-row"><span class="kv-label">代征扣税率</span><span class="kv-val">${(Number(u.tax_deduction_rate || 0) * 100).toFixed(1)}%</span></div>
-              <div class="kv-row"><span class="kv-label">QA 查看口径</span><span class="kv-val accent">仅在本平台看评估与预估</span></div>
+        <section class="section-block">
+          <div class="section-head">
+            <div class="section-title"><span class="section-step">03</span> 结算资质档案</div>
+            ${pillHtml(LABELS.deposit_status, u.deposit_status)}
+          </div>
+          <div class="panel">
+            <div class="panel-body">
+              <div class="kv-list">
+                <div class="kv-row"><span class="kv-label">服务城市</span><span class="kv-val">${esc(u.city || '未填')}</span></div>
+                <div class="kv-row"><span class="kv-label">开票主体</span><span class="kv-val">${LABELS.entity_type[u.entity_type] || u.entity_type}</span></div>
+                <div class="kv-row"><span class="kv-label">代征扣税率</span><span class="kv-val">${(Number(u.tax_deduction_rate || 0) * 100).toFixed(1)}%</span></div>
+                <div class="kv-row"><span class="kv-label">对账查看口径</span><span class="kv-val accent">仅在本平台核对评估</span></div>
+              </div>
             </div>
           </div>
-        </div>
+        </section>
       </div>
     `;
     return;
@@ -849,13 +893,13 @@ function renderAgentPage() {
 
   if (state.module === 'hall' && state.subtab === 'projects') {
     $('#wsTitle').textContent = '开放整包项目池';
-    $('#wsSub').textContent = '仅展示已确认合规路径的整包项目与代理净价，按项目配额切分申领';
+    $('#wsSub').textContent = '明码净价结算；审批锁单后下发设备号与进场指引';
     const projects = state.agent.projects;
     $('#wsContent').innerHTML = projects.length ? `
       <div class="stack-md">
         ${projects.map((p) => `
           <div class="task-market-card">
-            <div class="row-between" style="align-items:flex-start;">
+            <div class="card-lead">
               <div class="stack-sm">
                 <div class="row-gap">
                   <span class="badge-quiet">${esc(p.modality)}</span>
@@ -864,27 +908,35 @@ function renderAgentPage() {
                   <span class="small muted">${esc(p.city_scope)}</span>
                 </div>
                 <div class="task-title">${esc(p.title)}</div>
-                <div class="small muted">${esc(p.sop_summary)}</div>
               </div>
-              <div class="price-box">
-                <div class="price-main">${fmtMoney(p.agent_rate_own_scene_cny)}<span class="small muted"> / 有效h</span></div>
+              <div class="price-focus">
+                <div class="price-main">${fmtMoney(p.agent_rate_own_scene_cny)}<span class="small muted" style="font-weight:400;"> / 有效h</span></div>
                 <div class="price-sub">自带场景净价 · 平台场景 ${fmtMoney(p.agent_rate_platform_scene_cny)}/h</div>
               </div>
             </div>
 
-            ${quotaProgressHtml(p.total_quota_hours, p.allocated_hours, p.delivered_valid_hours)}
-
-            <div class="spec-grid">
-              <div class="spec-cell"><div class="spec-k">剩余可接配额</div><div class="spec-v num">${p.remaining_quota_hours} 小时</div></div>
-              <div class="spec-cell"><div class="spec-k">首件试采门槛</div><div class="spec-v num">${p.first_piece_min_hours}–${p.first_piece_max_hours} 小时</div></div>
-              <div class="spec-cell"><div class="spec-k">回款后账期</div><div class="spec-v">${p.settlement_days_after_client_pay} 个工作日</div></div>
-              <div class="spec-cell"><div class="spec-k">传片与隔离模式</div><div class="spec-v">${LABELS.portal_mode[p.upstream_portal_mode] || p.upstream_portal_mode}</div></div>
+            <div class="fact-strip">
+              <div><div class="fact-k">剩余可接配额</div><div class="fact-v">${p.remaining_quota_hours} 小时</div></div>
+              <div><div class="fact-k">首件试采门槛</div><div class="fact-v">${p.first_piece_min_hours}–${p.first_piece_max_hours} 小时</div></div>
+              <div><div class="fact-k">回款后账期</div><div class="fact-v">${p.settlement_days_after_client_pay} 个工作日</div></div>
+              <div><div class="fact-k">传片与隔离</div><div class="fact-v">${LABELS.portal_mode[p.upstream_portal_mode] || p.upstream_portal_mode}</div></div>
             </div>
 
-            <div class="redline-strip">${SVG.alert}<div>QA 合规红线：${esc(p.qa_red_lines)}</div></div>
+            ${quotaProgressHtml(p.total_quota_hours, p.allocated_hours, p.delivered_valid_hours)}
+
+            <details class="rule-fold">
+              <summary>
+                <span>查看采集要求与 QA 扣减红线</span>
+                <span class="fold-hint"></span>
+              </summary>
+              <div class="fold-body stack-sm">
+                <div><strong>作业摘要：</strong>${esc(p.sop_summary)}</div>
+                <div style="color:var(--danger);"><strong>合规红线：</strong>${esc(p.qa_red_lines)}</div>
+              </div>
+            </details>
 
             <div class="row-between">
-              <span class="small muted row-gap">${SVG.lock} <span>审批锁单后下发绑定设备号、传片通道及内部 SOP</span></span>
+              <span class="small muted row-gap">${SVG.lock} <span>锁单后下发设备号与内部 SOP</span></span>
               <button class="btn btn-primary" onclick="window.openClaimProjectDrawer(${p.id})">申领项目配额</button>
             </div>
           </div>
@@ -896,13 +948,13 @@ function renderAgentPage() {
 
   if (state.module === 'hall' && state.subtab === 'scenes') {
     $('#wsTitle').textContent = '全国脱敏场景池';
-    $('#wsSub').textContent = '锁单审批通过后解锁门店名称、地址与负责人联系方式';
+    $('#wsSub').textContent = '锁单通过后解锁店名、地址与联系人电话';
     const q = state.searchQuery.trim();
     const list = q ? state.agent.scenes.filter((s) => `${s.province}${s.city}${s.district}${s.category}${s.daily_work_desc}`.includes(q)) : state.agent.scenes;
     $('#wsContent').innerHTML = `
       <div class="filter-toolbar">
         <div class="search-box">${SVG.search}<input id="citySearchInput" value="${esc(state.searchQuery)}" placeholder="搜索城市或行业" /></div>
-        <span class="small muted">${list.length} 个可用脱敏场景</span>
+        <span class="small muted">${list.length} 个可用场景</span>
       </div>
       ${list.length ? `
         <div class="grid-2">
@@ -913,7 +965,7 @@ function renderAgentPage() {
                 <span class="badge-quiet">${esc(s.category)} · ${s.estimated_device_capacity} 机位</span>
               </div>
               <div class="small" style="color:var(--text-secondary);">${esc(s.daily_work_desc)}</div>
-              <div class="lock-bar">${SVG.lock} <span>联系方式已脱敏，请在整包项目池组合认领解锁</span></div>
+              <div class="lock-bar">${SVG.lock} <span>店名与电话已脱敏，认领项目后解锁</span></div>
             </div>
           `).join('')}
         </div>
@@ -928,7 +980,7 @@ function renderAgentPage() {
 
   if (state.module === 'delivery') {
     $('#wsTitle').textContent = '交付执行与项目专属小优';
-    $('#wsSub').textContent = '使用已绑定的设备号与授权传片账号提交视频；规则疑问或申诉点击「项目专属小优」';
+    $('#wsSub').textContent = '按绑定设备与传片账号交片；先过首件绿灯再报每日批量';
     let list = state.agent.assignments;
     if (state.subtab === 'trial') list = list.filter((a) => a.status === 'PENDING_APPROVAL' || a.status === 'FIRST_PIECE_TRIAL');
     if (state.subtab === 'batch') list = list.filter((a) => a.status === 'BATCH_GREEN_LIGHT');
@@ -937,14 +989,19 @@ function renderAgentPage() {
       <div class="stack-md">
         ${list.map((a) => `
           <div class="entity-card">
-            <div class="row-between">
-              <div class="row-gap">
-                <span class="mono muted">${esc(a.code)}</span>
-                <span class="entity-title">${esc(a.project_title)}</span>
-                ${pillHtml(LABELS.asg_status, a.status)}
-                <span class="badge-quiet">${LABELS.fp_status[a.first_piece_status] || a.first_piece_status}</span>
+            <div class="card-lead">
+              <div class="stack-sm">
+                <div class="row-gap">
+                  <span class="mono">${esc(a.code)}</span>
+                  ${pillHtml(LABELS.asg_status, a.status)}
+                  <span class="badge-quiet">${LABELS.fp_status[a.first_piece_status] || a.first_piece_status}</span>
+                </div>
+                <div class="entity-title">${esc(a.project_title)}</div>
               </div>
-              <span class="num" style="color:var(--accent);font-weight:500;">配额 ${a.quota_hours_approved || a.quota_hours_requested}h · ${fmtMoney(a.applied_agent_rate_cny)}/h</span>
+              <div class="price-focus">
+                <div class="price-main" style="font-size:18px;">${a.quota_hours_approved || a.quota_hours_requested}h 配额</div>
+                <div class="price-sub">${fmtMoney(a.applied_agent_rate_cny)}/有效h</div>
+              </div>
             </div>
 
             ${a.latest_revision && !a.latest_revision.acked_by_me ? `
@@ -956,10 +1013,10 @@ function renderAgentPage() {
 
             <div class="meta-strip">
               <span>传片账号 <span class="mono">${esc(a.upstream_upload_account)}</span></span>
-              <span>${esc(a.upstream_upload_guide)}</span>
+              <span class="muted">${esc(a.upstream_upload_guide)}</span>
             </div>
             <div class="row-gap">
-              <span class="small muted">绑定设备归因编号：</span>
+              <span class="small muted">绑定设备：</span>
               ${a.bound_device_ids.length ? a.bound_device_ids.map((d) => `<span class="device-chip">${esc(d)}</span>`).join('') : '<span class="small muted">待审批绑定</span>'}
             </div>
 
@@ -969,9 +1026,9 @@ function renderAgentPage() {
             ) : `<div class="small muted">自有场景：${esc(a.own_scene_desc)}</div>`}
 
             <div class="row-between">
-              <span class="small muted">${a.first_piece_review_note ? `审校反馈：${esc(a.first_piece_review_note)}` : `当前规则版本 ${esc(a.current_rule_version)}`}</span>
+              <span class="small muted">${a.first_piece_review_note ? `审校反馈：${esc(a.first_piece_review_note)}` : `当前规则 ${esc(a.current_rule_version)}`}</span>
               <div class="row-gap">
-                <button class="btn btn-sm btn-secondary" onclick="window.openXiaoYouChatDrawer(${a.project_id}, '${esc(a.project_title)}')">${SVG.bot} 项目专属小优</button>
+                <button class="btn btn-sm btn-secondary" onclick="window.openXiaoYouChatDrawer(${a.project_id}, '${esc(a.project_title)}')">${SVG.bot} 问项目小优</button>
                 ${a.sop_full_internal ? `<button class="btn btn-sm btn-secondary" onclick="window.openSopDrawer(${a.id})">内部 SOP</button>` : ''}
                 ${a.status === 'FIRST_PIECE_TRIAL' ? `<button class="btn btn-sm btn-primary" onclick="window.openSubmitLogDrawer(${a.id}, 'FIRST_PIECE')">提交首件样本</button>` : ''}
                 ${a.status === 'BATCH_GREEN_LIGHT' ? `<button class="btn btn-sm btn-primary" onclick="window.openSubmitLogDrawer(${a.id}, 'BATCH')">${SVG.plus}提交今日日报</button>` : ''}
@@ -985,8 +1042,8 @@ function renderAgentPage() {
   }
 
   if (state.module === 'bills' && state.subtab === 'qa_eval') {
-    $('#wsTitle').textContent = '小优同步 QA 评估与预估净收益';
-    $('#wsSub').textContent = '小优已同步上游审核明细并翻译失格原因；预估金额仅供对账跟踪，实结以甲方回款到账为准';
+    $('#wsTitle').textContent = '小优同步 QA 评估';
+    $('#wsSub').textContent = '查看有效时长与无效扣减原因；预估收益仅供对账参考';
     const reps = state.agent.qaReports;
     $('#wsContent').innerHTML = reps.length ? `
       <div class="stack-md">
@@ -994,23 +1051,25 @@ function renderAgentPage() {
           const reasons = JSON.parse(r.invalid_reasons_json || '[]');
           return `
             <div class="entity-card">
-              <div class="row-between">
-                <div class="row-gap">
-                  <span class="mono muted">${esc(r.report_date)}</span>
-                  <span class="entity-title">${esc(r.project_title)}</span>
-                  ${pillHtml(LABELS.verify_status, r.verify_status)}
-                </div>
-                <div style="text-align:right;">
-                  <div class="row-gap" style="justify-content:flex-end;">
-                    <span class="est-pill">QA 预估 · 未决算</span>
-                    <span class="num" style="font-size:18px;font-weight:500;color:var(--accent);">${fmtMoney(r.estimated_agent_net_cny)}</span>
+              <div class="card-lead">
+                <div class="stack-sm">
+                  <div class="row-gap">
+                    <span class="mono">${esc(r.report_date)}</span>
+                    ${pillHtml(LABELS.verify_status, r.verify_status)}
+                    <span class="mono">${esc(r.code)}</span>
                   </div>
-                  <div class="small muted num">毛 ${fmtMoney(r.estimated_agent_gross_cny)} - 税 ${fmtMoney(r.estimated_agent_tax_cny)}</div>
+                  <div class="entity-title">${esc(r.project_title)}</div>
+                </div>
+                <div class="price-focus">
+                  <div class="price-main">${fmtMoney(r.estimated_agent_net_cny)}</div>
+                  <div class="price-sub">QA 预估 · 毛 ${fmtMoney(r.estimated_agent_gross_cny)} - 税 ${fmtMoney(r.estimated_agent_tax_cny)}</div>
                 </div>
               </div>
-              <div class="meta-strip">
-                <span class="num">上传 ${r.uploaded_hours}h · 有效 ${r.valid_hours}h · 无效 ${r.invalid_hours}h</span>
-                <span class="mono">${esc(r.code)}</span>
+              <div class="fact-strip">
+                <div><div class="fact-k">上传小时</div><div class="fact-v">${r.uploaded_hours}h</div></div>
+                <div><div class="fact-k">有效小时</div><div class="fact-v accent">${r.valid_hours}h</div></div>
+                <div><div class="fact-k">无效扣减</div><div class="fact-v">${r.invalid_hours}h</div></div>
+                <div><div class="fact-k">扣减明细</div><div class="fact-v">${reasons.length} 条</div></div>
               </div>
               ${reasons.length ? `
                 <div class="bad-reason-list">
@@ -1021,7 +1080,7 @@ function renderAgentPage() {
                     </div>
                   `).join('')}
                 </div>
-              ` : '<div class="unlock-bar">本批次上传全部合格，无无效扣减</div>'}
+              ` : '<div class="unlock-bar">本批次全部合格，无扣减</div>'}
             </div>
           `;
         }).join('')}
@@ -1032,19 +1091,19 @@ function renderAgentPage() {
 
   if (state.module === 'bills' && state.subtab === 'settled') {
     $('#wsTitle').textContent = '背靠背实结账单';
-    $('#wsSub').textContent = '按甲方确认有效小时及实际回款进度结算，已打款附公户回单号';
+    $('#wsSub').textContent = '按甲方确认有效小时结算，已打款附公户回单号';
     const list = state.agent.logs;
     $('#wsContent').innerHTML = list.length ? `
       <div class="table-card">
         <table>
-          <thead><tr><th>日期与类型</th><th>派单与项目</th><th>上传 / 有效</th><th>QA 与回款进度</th><th style="text-align:right;">实结净到手</th></tr></thead>
+          <thead><tr><th>日期与类型</th><th>派单与项目</th><th>上传 / 有效</th><th>QA 与回款状态</th><th style="text-align:right;">实结净到手</th></tr></thead>
           <tbody>
             ${list.map((l) => `<tr>
-              <td><div style="font-weight:500;">${esc(l.log_date)}</div><div class="small muted">${LABELS.log_type[l.log_type] || l.log_type}</div></td>
+              <td><div style="font-weight:600;">${esc(l.log_date)}</div><div class="small muted">${LABELS.log_type[l.log_type] || l.log_type}</div></td>
               <td><div>${esc(l.project_title)}</div><div class="small muted mono">${esc(l.assignment_code)}</div></td>
-              <td class="num">上传 ${l.uploaded_hours}h<br/>有效 ${l.qa_valid_hours}h</td>
+              <td class="num"><div>有效 ${l.qa_valid_hours}h</div><div class="small muted">上传 ${l.uploaded_hours}h</div></td>
               <td>${pillHtml(LABELS.qa_status, l.qa_status)}<div style="margin-top:6px;">${pillHtml(LABELS.settlement_stage, l.settlement_stage)}</div>${l.payout_receipt_ref ? `<div class="small muted mono" style="margin-top:4px;">${esc(l.payout_receipt_ref)}</div>` : ''}</td>
-              <td style="text-align:right;" class="num"><span style="font-size:15px;font-weight:500;color:var(--accent);">${fmtMoney(l.agent_net_payable_cny)}</span><div class="small muted">毛 ${fmtMoney(l.agent_gross_cny)} - 税 ${fmtMoney(l.agent_tax_deduction_cny)}</div></td>
+              <td style="text-align:right;" class="num"><span style="font-size:15px;font-weight:600;color:var(--accent);">${fmtMoney(l.agent_net_payable_cny)}</span><div class="small muted">毛 ${fmtMoney(l.agent_gross_cny)} - 税 ${fmtMoney(l.agent_tax_deduction_cny)}</div></td>
             </tr>`).join('')}
           </tbody>
         </table>
