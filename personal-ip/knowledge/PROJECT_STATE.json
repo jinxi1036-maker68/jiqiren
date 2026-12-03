@@ -1,7 +1,7 @@
 {
   "schema_version": "personal_ip_state_v1",
   "date": "2026-12-01",
-  "status": "v0_4_trust_first_serialized_arc_script_014_v0_4_drafted_awaiting_owner",
+  "status": "v0_4_trust_first_serialized_arc_script_015_drafted_awaiting_owner",
   "owner_confirmed": {
     "founder_real_person_on_camera": true,
     "personal_ip_not_corporate_account": true,
@@ -50,7 +50,7 @@
     "owner_positive_feedback_not_confirmed_published": 1,
     "indexed_script_records": 14
   },
-  "next_step": "Owner审阅IP-20261201-014（v0.4：行业一线细节＋11月最新政策）并确认012/013录制发布与后台数据。",
+  "next_step": "Owner审阅IP-20261203-015（一分钟避坑篇）；确认012/013/014录制发布与后台数据。",
   "links": {
     "index": "personal-ip/knowledge/00_START_HERE.md",
     "diagnosis_v0_2": "personal-ip/research/2026-11-25_IP_SYSTEM_DIAGNOSIS_AND_OPTIMIZATION_V0_2.md",
@@ -59,9 +59,9 @@
   },
   "data_provenance": "Owner reports goals and preference; publication and performance of 001-002 owner-reported without backend screenshots; 009 is new draft awaiting Owner review",
   "latest_script": {
-    "id": "IP-20261201-014",
-    "path": "personal-ip/scripts/2026/12/IP-20261201-014.md",
-    "status": "DRAFT_V0_4_AWAITING_OWNER"
+    "id": "IP-20261203-015",
+    "path": "personal-ip/scripts/2026/12/IP-20261203-015.md",
+    "status": "DRAFT_V0_1_AWAITING_OWNER"
   },
   "latest_copywriting_research": "personal-ip/research/2026-11-25_DOUYIN_TRAFFIC_AND_ANTI_CHRONOLOGICAL_SCRIPT_MECHANICS.md",
   "latest_system_diagnosis": "personal-ip/research/2026-11-25_IP_SYSTEM_DIAGNOSIS_AND_OPTIMIZATION_V0_2.md",
