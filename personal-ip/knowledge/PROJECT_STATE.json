@@ -1,7 +1,7 @@
 {
   "schema_version": "personal_ip_state_v1",
   "date": "2026-12-07",
-  "status": "v0_4_trust_first_serialized_arc_script_018_drafted_awaiting_owner",
+  "status": "v0_4_trust_first_serialized_arc_script_019_drafted_awaiting_owner",
   "owner_confirmed": {
     "founder_real_person_on_camera": true,
     "personal_ip_not_corporate_account": true,
@@ -38,7 +38,7 @@
     }
   },
   "actual_progress": {
-    "confirmed_full_scripts": 4,
+    "confirmed_full_scripts": 5,
     "confirmed_published_posts": 2,
     "measured_posts": 2,
     "verified_social_leads": 0,
@@ -48,9 +48,9 @@
     "archived_rejected_scripts": 1,
     "superseded_scripts": 1,
     "owner_positive_feedback_not_confirmed_published": 1,
-    "indexed_script_records": 18
+    "indexed_script_records": 19
   },
-  "next_step": "Owner审阅IP-20261207-018（隐私与授权红线篇）；确认012-017录制发布与后台数据。",
+  "next_step": "Owner审阅IP-20261207-019（国家新职业与职业进阶篇）；确认012-018录制发布与后台数据。",
   "links": {
     "index": "personal-ip/knowledge/00_START_HERE.md",
     "diagnosis_v0_2": "personal-ip/research/2026-11-25_IP_SYSTEM_DIAGNOSIS_AND_OPTIMIZATION_V0_2.md",
@@ -59,8 +59,8 @@
   },
   "data_provenance": "Owner reports goals and preference; publication and performance of 001-002 owner-reported without backend screenshots; 009 is new draft awaiting Owner review",
   "latest_script": {
-    "id": "IP-20261207-018",
-    "path": "personal-ip/scripts/2026/12/IP-20261207-018.md",
+    "id": "IP-20261207-019",
+    "path": "personal-ip/scripts/2026/12/IP-20261207-019.md",
     "status": "DRAFT_V0_1_AWAITING_OWNER"
   },
   "latest_copywriting_research": "personal-ip/research/2026-11-25_DOUYIN_TRAFFIC_AND_ANTI_CHRONOLOGICAL_SCRIPT_MECHANICS.md",
