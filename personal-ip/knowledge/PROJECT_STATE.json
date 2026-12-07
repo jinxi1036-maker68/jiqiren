@@ -1,7 +1,7 @@
 {
   "schema_version": "personal_ip_state_v1",
   "date": "2026-12-07",
-  "status": "v0_4_trust_first_serialized_arc_script_021_platform_benchmark_drafted",
+  "status": "v0_5_plain_pitfalls_slow_trust_script_021_v0_2_drafted",
   "owner_confirmed": {
     "founder_real_person_on_camera": true,
     "personal_ip_not_corporate_account": true,
@@ -50,7 +50,7 @@
     "owner_positive_feedback_not_confirmed_published": 1,
     "indexed_script_records": 21
   },
-  "next_step": "Owner审阅IP-20261207-020与021（平台软引流第1-2棒）；验收019（IMG_3004.MOV V2.0成片）并确认012-019发布与后台数据。",
+  "next_step": "Owner审阅IP-20261207-021 v0.2（抢手速虚影坑·零提平台）；按V0.5保持朴实讲坑为主、极慢引流节奏；验收019成片并确认012-019发布数据。",
   "links": {
     "index": "personal-ip/knowledge/00_START_HERE.md",
     "diagnosis_v0_2": "personal-ip/research/2026-11-25_IP_SYSTEM_DIAGNOSIS_AND_OPTIMIZATION_V0_2.md",
@@ -61,7 +61,7 @@
   "latest_script": {
     "id": "IP-20261207-021",
     "path": "personal-ip/scripts/2026/12/IP-20261207-021.md",
-    "status": "DRAFT_V0_1_AWAITING_OWNER"
+    "status": "DRAFT_V0_2_AWAITING_OWNER"
   },
   "latest_copywriting_research": "personal-ip/research/2026-11-25_DOUYIN_TRAFFIC_AND_ANTI_CHRONOLOGICAL_SCRIPT_MECHANICS.md",
   "latest_system_diagnosis": "personal-ip/research/2026-11-25_IP_SYSTEM_DIAGNOSIS_AND_OPTIMIZATION_V0_2.md",
