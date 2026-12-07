@@ -1,7 +1,7 @@
 {
   "schema_version": "personal_ip_state_v1",
   "date": "2026-12-07",
-  "status": "v0_4_trust_first_serialized_arc_script_019_drafted_awaiting_owner",
+  "status": "v0_4_trust_first_serialized_arc_script_019_recorded_and_edited_v2",
   "owner_confirmed": {
     "founder_real_person_on_camera": true,
     "personal_ip_not_corporate_account": true,
@@ -38,19 +38,19 @@
     }
   },
   "actual_progress": {
-    "confirmed_full_scripts": 5,
+    "confirmed_full_scripts": 6,
     "confirmed_published_posts": 2,
     "measured_posts": 2,
     "verified_social_leads": 0,
     "accounts_verified": false,
-    "draft_scripts": 11,
-    "recorded_posts": 3,
+    "draft_scripts": 10,
+    "recorded_posts": 4,
     "archived_rejected_scripts": 1,
     "superseded_scripts": 1,
     "owner_positive_feedback_not_confirmed_published": 1,
     "indexed_script_records": 19
   },
-  "next_step": "Owner审阅IP-20261207-019（国家新职业与职业进阶篇）；确认012-018录制发布与后台数据。",
+  "next_step": "Owner验收IP-20261207-019（IMG_3004.MOV V2.0精剪双版本成片）并给出剪辑优化反馈；确认012-019录制发布与后台数据。",
   "links": {
     "index": "personal-ip/knowledge/00_START_HERE.md",
     "diagnosis_v0_2": "personal-ip/research/2026-11-25_IP_SYSTEM_DIAGNOSIS_AND_OPTIMIZATION_V0_2.md",
@@ -61,7 +61,7 @@
   "latest_script": {
     "id": "IP-20261207-019",
     "path": "personal-ip/scripts/2026/12/IP-20261207-019.md",
-    "status": "DRAFT_V0_1_AWAITING_OWNER"
+    "status": "RECORDED_AND_EDITED_AWAITING_PUBLISH"
   },
   "latest_copywriting_research": "personal-ip/research/2026-11-25_DOUYIN_TRAFFIC_AND_ANTI_CHRONOLOGICAL_SCRIPT_MECHANICS.md",
   "latest_system_diagnosis": "personal-ip/research/2026-11-25_IP_SYSTEM_DIAGNOSIS_AND_OPTIMIZATION_V0_2.md",
