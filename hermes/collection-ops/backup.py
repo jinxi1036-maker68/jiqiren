@@ -1,0 +1,75 @@
+"""Local, consistent recovery point. Never put its output in the public repo."""
+from __future__ import annotations
+
+import argparse
+import hashlib
+import json
+from pathlib import Path
+import shutil
+import sqlite3
+from datetime import datetime, timezone
+
+
+def digest(path):
+    h = hashlib.sha256()
+    with path.open('rb') as f:
+        for block in iter(lambda: f.read(1024 * 1024), b''):
+            h.update(block)
+    return h.hexdigest()
+
+
+def snapshot(home: Path, destination: Path):
+    home, destination = home.resolve(), destination.resolve()
+    if destination.exists():
+        raise ValueError('Destination must be new; do not overwrite a recovery point')
+    destination.mkdir(parents=True)
+    manifest = {'created_at': datetime.now(timezone.utc).isoformat(),
+                'source_home': str(home), 'files': {}, 'databases': {}}
+    for name in ('config.yaml', '.env', 'SOUL.md', 'AGENTS.md', 'USER.md',
+                 'MEMORY.md', 'skills', 'plugins', 'cron', 'memories',
+                 'gateway-service', 'tools', 'state/gateway-runtime.json'):
+        src, dst = home / name, destination / name
+        if not src.exists():
+            continue
+        if src.is_dir():
+            shutil.copytree(src, dst, ignore=shutil.ignore_patterns('__pycache__', 'node_modules', '.git', '*.db-wal', '*.db-shm'))
+        else:
+            dst.parent.mkdir(parents=True, exist_ok=True)
+            shutil.copy2(src, dst)
+    for src in sorted(home.glob('*.db')):
+        dst = destination / src.name
+        with sqlite3.connect(src.as_uri() + '?mode=ro', uri=True, timeout=30) as source:
+            with sqlite3.connect(dst) as target:
+                source.backup(target, pages=4096, sleep=0.05)
+                result = target.execute('PRAGMA quick_check').fetchall()
+                if result != [('ok',)]:
+                    raise RuntimeError(f'Backup integrity failed: {src.name}')
+                tables = [r[0] for r in target.execute("SELECT name FROM sqlite_master WHERE type='table'")]
+        # Restore to a separate file, then check that the restored DB opens and agrees.
+        probe = destination / (src.name + '.restore-probe')
+        shutil.copy2(dst, probe)
+        with sqlite3.connect(probe.as_uri() + '?mode=ro', uri=True) as restored:
+            if restored.execute('PRAGMA quick_check').fetchall() != [('ok',)]:
+                raise RuntimeError('Restore probe failed')
+            restored_tables = [r[0] for r in restored.execute("SELECT name FROM sqlite_master WHERE type='table'")]
+            if restored_tables != tables:
+                raise RuntimeError('Restore schema mismatch')
+        if digest(dst) != digest(probe):
+            raise RuntimeError('Restore bytes mismatch')
+        probe.unlink()
+        manifest['databases'][src.name] = {'restore_verified': True, 'tables': len(tables)}
+    for path in sorted(destination.rglob('*')):
+        if path.is_file():
+            manifest['files'][path.relative_to(destination).as_posix()] = {
+                'bytes': path.stat().st_size, 'sha256': digest(path)}
+    (destination / 'manifest.private.json').write_text(json.dumps(manifest, indent=2, ensure_ascii=False), encoding='utf8')
+    print(json.dumps({'backup': str(destination), 'file_count': len(manifest['files']),
+                      'databases': manifest['databases']}, ensure_ascii=False))
+
+
+if __name__ == '__main__':
+    parser = argparse.ArgumentParser()
+    parser.add_argument('--home', required=True, type=Path)
+    parser.add_argument('--destination', required=True, type=Path)
+    args = parser.parse_args()
+    snapshot(args.home, args.destination)

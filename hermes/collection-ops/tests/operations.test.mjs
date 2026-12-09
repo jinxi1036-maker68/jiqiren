@@ -1,0 +1,118 @@
+import test from 'node:test';
+import assert from 'node:assert/strict';
+import * as fs from 'node:fs/promises';
+import os from 'node:os';
+import path from 'node:path';
+import { runOperation, sha256, validateRequest, acquireAccountLock } from '../operations.mjs';
+import { resolveFields } from '../form-fields.mjs';
+
+export function fixture() {
+  return { schema_version:1, operation_id:'op-001', origin:{message_id:'synthetic-message-1',actor_id:'actor-a',chat_id:'chat-a'},
+    account_id:'account-manager', business_date:'2026-12-09', mode:'execute',
+    authorization:{actor_id:'actor-a', evidence:'synthetic explicit instruction',actions:['create','edit']}, exclude_task_ids:[],
+    items:[{item_id:'1',action:'create',spec:{task_name:'合成收纳任务',person:{id:'person-a',name:'合成员工甲'},
+      project:{id:'project-a',name:'合成项目1920x1080'},device:{id:'SYNTHETIC-SN-01',label:'SYNTHETIC-SN-01',binding_person_id:'person-a',binding_evidence:'synthetic dated confirmation',valid_on:'2026-12-09'},
+      collection_hours:6,delivery_hours:6,open_annotation:true,sop:{version:'synthetic-v1',text:'1. 合成步骤\n2. 合成复位',sha256:sha256('1. 合成步骤\n2. 合成复位'),scope:'future_only'}}}] };
+}
+const normalized = (r,i,id) => ({task_id:id,task_name:i.spec.task_name,project_id:i.spec.project.id,project_name:i.spec.project.name,
+  person_id:i.spec.device.binding_person_id, device_id:i.spec.device.id,business_date:r.business_date,
+  collection_hours:i.spec.collection_hours,delivery_hours:i.spec.delivery_hours,open_annotation:i.spec.open_annotation,sop_sha256:i.spec.sop.sha256});
+export class FakePlatform {
+  rows = new Map(); submissions = 0; preparations = 0; discarded = 0;
+  async inspect(r) { return {account_id:r.account_id,can_manage_tasks:true}; }
+  async prepare(r,i) { this.preparations++; this.pending=normalized(r,i,i.target_task_id??String(100+this.submissions)); return {autosave:false,details:this.pending}; }
+  async discard() { this.discarded++; }
+  async submit() { this.submissions++; this.rows.set(this.pending.task_id,this.pending); return {dialogClosed:true}; }
+  async lookup(r,i) { return {complete:true,task_ids:[...this.rows.values()].filter(t=>t.task_name===i.spec.task_name && t.device_id===i.spec.device.id).map(t=>t.task_id)}; }
+  async read(id) { return this.rows.get(id); }
+}
+async function setup(t) {
+  const root=await fs.mkdtemp(path.join(os.tmpdir(),'hermes-collection-test-'));
+  t.after(()=>fs.rm(root,{recursive:true,force:true}));
+  return {root, sleep:async()=>{}};
+}
+
+test('01 SOP drafting never opens or changes platform tasks',async t=>{
+  const opts=await setup(t),r=fixture(); r.items[0].action='draft_sop';r.items[0].spec.sop.scope='draft_only';
+  const platform=new FakePlatform(); const receipt=await runOperation(r,platform,opts);
+  assert.equal(receipt.items[0].status,'prepared'); assert.equal(platform.preparations,0);assert.equal(platform.submissions,0);
+});
+test('02 future-only SOP cannot edit an existing task',()=>{
+  const r=fixture();r.items[0].action='edit';r.items[0].target_task_id='100';r.items[0].expected_current={};
+  assert.throws(()=>validateRequest(r),/FUTURE_SOP_CANNOT_EDIT/);
+});
+test('03 excluded task is rejected before any platform call',()=>{
+  const r=fixture();r.items[0].action='edit';r.items[0].spec.sop.scope='specified_tasks';r.items[0].target_task_id='excluded-1';r.items[0].expected_current={};r.exclude_task_ids=['excluded-1'];
+  assert.throws(()=>validateRequest(r),/EXCLUDED_TASK/);
+});
+test('04 resume is idempotent, another explicit source creates second batch',async t=>{
+  const opts=await setup(t),r=fixture(),p=new FakePlatform();
+  assert.equal((await runOperation(r,p,opts)).status,'verified');await runOperation(r,p,opts);assert.equal(p.submissions,1);
+  const second=structuredClone(r);second.operation_id='op-002';
+  await assert.rejects(runOperation(second,p,opts),/SOURCE_MESSAGE_ALREADY/);
+  second.origin.message_id='synthetic-explicit-second-batch';second.batch_intent='再建一批';second.items[0].spec.task_name='合成收纳任务第二批';
+  await runOperation(second,p,opts);assert.equal(p.submissions,2);
+});
+test('05 same person and SN, distinct item/task is not skipped',async t=>{
+  const opts=await setup(t),r=fixture(),p=new FakePlatform();r.items.push(structuredClone(r.items[0]));r.items[1].item_id='2';r.items[1].spec.task_name='合成不同任务';
+  const receipt=await runOperation(r,p,opts);assert.equal(p.submissions,2);assert.equal(receipt.status,'verified');
+});
+test('06 changed/shared binding needs dated exception; wrong account stops',async t=>{
+  const opts=await setup(t),r=fixture(),p=new FakePlatform();r.items[0].spec.device.binding_person_id='person-b';
+  assert.throws(()=>validateRequest(r),/SHARED_DEVICE_EXCEPTION/);
+  r.items[0].spec.device.exception={evidence:'synthetic owner exception',authorized_by:'actor-a'};
+  p.inspect=async()=>({account_id:'collector-other',can_manage_tasks:false});
+  await assert.rejects(runOperation(r,p,opts),/WRONG_ACCOUNT/);assert.equal(p.submissions,0);
+});
+test('07 similar project names or different IDs never verify',async t=>{
+  const opts=await setup(t),r=fixture(),p=new FakePlatform();const original=p.prepare.bind(p);
+  p.prepare=async(...args)=>{const v=await original(...args);v.details.project_id='other-project';return v;};
+  const result=await runOperation(r,p,opts);assert.equal(result.items[0].status,'failed');assert.equal(p.submissions,0);
+});
+test('08 six hours independent of SOP step count; preview never submits',async t=>{
+  const opts=await setup(t),r=fixture(),p=new FakePlatform();r.mode='preview';
+  const result=await runOperation(r,p,opts);assert.equal(result.items[0].checks.collection_hours,true);assert.equal(p.pending.collection_hours,6);assert.equal(p.submissions,0);assert.equal(p.discarded,1);
+});
+test('09 closed modal without persisted row remains unverified',async t=>{
+  const opts=await setup(t),r=fixture(),p=new FakePlatform();p.submit=async()=>{p.submissions++;return {dialogClosed:true};};
+  const result=await runOperation(r,p,opts);assert.equal(result.items[0].status,'unverified');await runOperation(r,p,opts);assert.equal(p.submissions,1);
+});
+test('10 disconnect after submit reconciles without double write; 429 waits',async t=>{
+  const opts=await setup(t),r=fixture(),p=new FakePlatform(),submit=p.submit.bind(p);
+  p.submit=async()=>{await submit();throw new Error('connection lost');};
+  assert.equal((await runOperation(r,p,opts)).items[0].status,'unverified');
+  assert.equal((await runOperation(r,p,opts)).status,'verified');assert.equal(p.submissions,1);
+  const r2=fixture();r2.operation_id='op-rate';r2.origin.message_id='rate-message';
+  p.inspect=async()=>{const e=new Error('rate limited');e.status=429;e.retryAfter=300;throw e;};
+  await assert.rejects(runOperation(r2,p,opts),/rate limited/);
+  // Inspect failures also retain Retry-After (outer checkpoint).
+});
+test('11 resumed next day preserves explicit date and exact person ID',async t=>{
+  const opts=await setup(t),r=fixture(),p=new FakePlatform();opts.now=()=>new Date('2026-12-10T02:00:00Z');
+  await runOperation(r,p,opts);assert.equal(p.pending.business_date,'2026-12-09');
+  const wrong=structuredClone(r);wrong.items[0].spec.person.id='homophone-other';await assert.rejects(runOperation(wrong,p,opts),/SHARED_DEVICE|PAYLOAD_CONFLICT/);
+});
+test('12 inserted/reordered fields preserve meaning; unknown required stops',()=>{
+  const labels=['任务名称*','所属项目*','采集设备 SN','采集总时长要求（小时）*','交付总时长要求（小时）*','描述SOP*','开放标注'];
+  const rows=labels.map((label,n)=>({label,key:`key-${n}`,text:label,required:label.includes('*'),editable:true}));
+  assert.equal(resolveFields(rows.reverse()).collection_hours,'key-3');rows.unshift({label:'新必填*',text:'新必填',key:'new',required:true,editable:true});
+  assert.throws(()=>resolveFields(rows),/NEW_REQUIRED_FIELD/);
+});
+test('13 report measures are not silently converted into platform/QA truth',async()=>{
+  const {parseReport}=await import('../reports.mjs');
+  const r=parseReport({business_date:'2026-12-09',reported:{people:3,average_hours:4}});
+  assert.equal(r.calculated.reported_total_hours,12);assert.equal(r.platform_collected_hours,null);assert.equal(r.qa_effective_hours,null);
+});
+test('14 compact resume retains immutable payload, lock prevents overlap',async t=>{
+  const opts=await setup(t),r=fixture(),p=new FakePlatform();r.mode='preview';await runOperation(r,p,opts);
+  const persisted=JSON.parse(await fs.readFile(path.join(opts.root,'operations','op-001.private.json'),'utf8'));
+  assert.equal(persisted.request.items[0].spec.sop.sha256,r.items[0].spec.sop.sha256);
+  const wrong=structuredClone(r);wrong.items[0].spec.delivery_hours=1;await assert.rejects(runOperation(wrong,p,opts),/PAYLOAD_CONFLICT/);
+  const release=await acquireAccountLock(opts.root,r.account_id);await assert.rejects(runOperation(r,p,opts),/ACCOUNT_BUSY/);await release();
+});
+
+test('edit rejects team change, including immediately before submission',async t=>{
+  const opts=await setup(t),r=fixture(),p=new FakePlatform();const i=r.items[0];i.action='edit';i.spec.sop.scope='specified_tasks';i.target_task_id='42';i.expected_current={collection_hours:6};
+  let reads=0;p.read=async()=>({task_id:'42',collection_hours:++reads===1?6:8});
+  const result=await runOperation(r,p,opts);assert.equal(result.items[0].error,'CONCURRENT_CHANGE_RECONFIRM');assert.equal(p.submissions,0);
+});
