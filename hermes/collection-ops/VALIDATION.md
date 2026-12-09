@@ -47,12 +47,23 @@ output 12 → 12. That narrow sample cannot certify full-workflow cost non-regre
 
 ## Production boundary
 
-Formal engine remains v0.23.1; Feishu connected, current-PID platform count one.
-Short skills, local execution tooling, incremental learning and two collection
-cron scripts are deployed. A normal business write was not performed.
-The new browser adapter deliberately remains held: current UI exposes SN
-assignment/App claim, and no-autosave/full detail/recipient proof is incomplete.
-Do not enable its writes or cut over the engine based only on these tests.
+After the Owner's explicit immediate-cutover instruction, the formal engine was
+switched to v1.0.0 at the permanent installation path. Version/SHA in the live
+gateway, the global CLI, fresh heartbeat and one connected Feishu platform were
+verified. The same home, model, credentials, SOUL, six schedules and historical
+record counts/sample were retained. The original supervisor/watcher chain is
+pinned to the new source/PM launcher; no second resident gateway was created.
+
+The first cold SDK import exceeded the default 30-second adapter window.
+Automatic retry connected; the native `gateway.platform_connect_timeout=180`
+setting supplies a bounded cold-start allowance. A clean restart subsequently
+connected in about 13 seconds and reported the correct live code version/SHA.
+
+Short skills, execution tooling, incremental learning and collection cron scripts
+remain deployed. Automatic business writes remain separately held: current UI
+exposes SN assignment/App claim, and no-autosave/full detail/recipient proof is
+incomplete. Engine cutover does not certify that business write contract or
+full-workflow fee savings. No extra task submission/group test was performed.
 
 Runtime evidence and restore manifest are private local files. Public report:
 `knowledge/reports/2026-12-09_HERMES_COLLECTION_OPTIMIZATION.md`.

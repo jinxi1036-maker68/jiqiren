@@ -153,7 +153,7 @@
       "未经需要预先堆新业务"
     ],
     "implementation_as_of": "2026-12-09",
-    "implementation_state": "Owner-authorized PC audit and collection optimization: formal gateway remains v0.23.1 with Feishu only; retired Tuoguan stays disabled. Private consistent backups/restore probes, short skills, execution-ledger tools, incremental learning and two deterministic native cron scripts deployed. Browser read-only field discovery passed, full no-autosave/task-detail/recipient-claim contract not certified; automatic task adapter and v1.0.0 production cutover held. Synthetic replay is not formal business write acceptance.",
+    "implementation_state": "Owner explicitly requested immediate v1.0.0 cutover on 2026-12-09. The same formal PC home now runs v1.0.0 commit 2e0157dd930767521e3f9ed1a7f61a7b59a0576d with only Feishu connected, fresh heartbeat and pinned restart/CLI targets. Model, credentials, identity, all 6 cron jobs and historical record counts/sample retained. Short skills, execution tooling and incremental learning remain deployed. Automatic LDP task writes and full-workflow cost savings remain independently pending business acceptance; they no longer hold the engine on v0.23.1.",
     "latest_implementation_report": "knowledge/reports/2026-12-09_HERMES_COLLECTION_OPTIMIZATION.md",
     "evidence_prs": [
       "https://github.com/jinxi1036-maker68/jiqiren/pull/4",
