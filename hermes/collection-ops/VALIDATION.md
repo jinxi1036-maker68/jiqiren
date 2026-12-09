@@ -39,7 +39,9 @@ sample hash were retained. The production database was not migrated.
 
 Both native engines returned the expected synthetic SOP-only decision with
 all tools vetoed, using the existing Agnes provider. The test budget recorded
-23 physical/reserved requests in total, below the agreed maximum 24. Native
+24 physical/reserved requests in total (including two reserved for the first
+native probe whose HTTP instrumentation missed the rebuilt client). No more
+model probes are scheduled. Native
 streaming probe usage was not captured, so those turns cannot certify cost
 non-regression.
 

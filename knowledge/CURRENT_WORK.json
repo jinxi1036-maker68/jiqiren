@@ -243,6 +243,7 @@
     "current_limits": "2026-12-09 Owner批准本轮采集优化实施；单一正式PC Hermes保持v0.23.1、仅飞书。工具/技能/增量学习和原生cron脚本已部署；线上仅只读观察，未额外创建任务或群发测试。后台SN下发/人员领取及完整详情回读契约仍需验证，自动任务写入适配器和v1生产切换暂缓。四项税社工商提醒未改；已停止巡检不恢复。旧PR仅供历史，不作为现行授权。",
     "next_gate": "验证当前页面无自动保存和完整任务详情/人员领取契约；真实写入只用下一批明确授权正常业务，不能额外发测试任务。新版仍须完成提供方、插件与资源回归检查后在空闲窗口切换；不自动合并PR。",
     "latest_implementation_report": "knowledge/reports/2026-12-09_HERMES_COLLECTION_OPTIMIZATION.md",
+    "latest_implementation_pr": "https://github.com/jinxi1036-maker68/jiqiren/pull/31",
     "scope_note": "该并行技术工作不替换原有唯一业务主工作项WI-2026-10-livsyn-first-trial-prep",
     "phase_01_pr": "https://github.com/jinxi1036-maker68/jiqiren/pull/4",
     "phase_01_review": "已审查并合并；阶段模拟组件测试不代表生产运营",
