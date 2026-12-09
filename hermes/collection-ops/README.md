@@ -8,6 +8,12 @@ Runtime: `~/.hermes/tools/company-collection-ops/`. Local requests, ledgers,
 lessons, credentials and evidence **must not be committed** to this public repo.
 Tests use synthetic identities and a simulated platform.
 
+The [versioned request interface](skills/ldp-platform-map/references/operation-interface.md)
+describes the private request and one-shot Ego entry. [Validation](VALIDATION.md)
+distinguishes deployed components from synthetic and pending real acceptance.
+The automatic task adapter is held until the current page's no-autosave and
+independent detail/recipient contract is established; no preview is a real task.
+
 ## Recovery point
 
 Run `python backup.py --home <formal-home> --destination <new-private-directory>`.

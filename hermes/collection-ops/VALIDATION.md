@@ -41,9 +41,9 @@ Both native engines returned the expected synthetic SOP-only decision with
 all tools vetoed, using the existing Agnes provider. The test budget recorded
 24 physical/reserved requests in total (including two reserved for the first
 native probe whose HTTP instrumentation missed the rebuilt client). No more
-model probes are scheduled. Native
-streaming probe usage was not captured, so those turns cannot certify cost
-non-regression.
+model probes are scheduled. Full native streaming usage/cache details were not
+captured. The native logs for the matched SOP-only turn show input 1,022 → 1,032,
+output 12 → 12. That narrow sample cannot certify full-workflow cost non-regression.
 
 ## Production boundary
 
