@@ -153,6 +153,7 @@
       "未经需要预先堆新业务"
     ],
     "implementation_as_of": "2026-12-09",
+    "shell_entry_consistency": "2026-12-09 19:06: repaired an overlooked Git Bash shim pinned to v0.23.1; live gateway was v1.0.0. Native terminal replay now returns v1.0.0/SHA without restarting the gateway. Acceptance checks Windows and Bash CLI entries separately from pip metadata.",
     "memory_controls_state": "Native cache bounds and MCP idle release plus sustained-pressure idle recycling in the existing watcher deployed. Old browser simulation/Xianyu lab MCP disabled. Owned private memory about 882 to 570 MiB after warm recovery; formal Feishu/data/schedule acceptance repeated. Soft controls, not a hard cap or long-run leak proof.",
     "memory_idle_release_observed": "2026-12-09 17:38: Bitable stdio recycled after 600 idle seconds; descendants exited and owned private memory fell further to about 506 MiB. Normal next-use reconnect remains separately observed, with no test business writes.",
     "implementation_state": "Owner explicitly requested immediate v1.0.0 cutover on 2026-12-09. The same formal PC home now runs v1.0.0 commit 2e0157dd930767521e3f9ed1a7f61a7b59a0576d with only Feishu connected, fresh heartbeat and pinned restart/CLI targets. Model, credentials, identity, all 6 cron jobs and historical record counts/sample retained. Short skills, execution tooling and incremental learning remain deployed. Automatic LDP task writes and full-workflow cost savings remain independently pending business acceptance; they no longer hold the engine on v0.23.1.",

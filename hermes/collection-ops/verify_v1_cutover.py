@@ -4,6 +4,7 @@ from contextlib import closing
 from datetime import datetime, timezone
 import hashlib
 import json
+import os
 from pathlib import Path
 import sqlite3
 import subprocess
@@ -29,6 +30,16 @@ def verify(home, engine, backup):
     assert all(n in current['plugins']['enabled'] for n in ['feishu','company_collection_learning','company_feishu_crosschat'])
     commit=subprocess.check_output(['git','-C',str(engine),'rev-parse','HEAD'],text=True).strip()
     assert commit=='2e0157dd930767521e3f9ed1a7f61a7b59a0576d'
+    # The live gateway and PowerShell may be upgraded while Git Bash still
+    # resolves ~/bin/hermes to an old tree. Check both entry points explicitly.
+    windows_cli=subprocess.check_output([str(home/'bin/hermes.exe'),'--version'],
+        text=True,encoding='utf8',errors='replace',timeout=30)
+    bash=Path(os.environ.get('ProgramFiles',r'C:\Program Files'))/'Git/bin/bash.exe'
+    bash_cli=subprocess.check_output([str(bash),'-lc','command -v hermes; hermes --version'],
+        cwd=str(home),text=True,encoding='utf8',errors='replace',timeout=30)
+    for output in (windows_cli,bash_cli):
+        assert 'Hermes Agent v1.0.0 ' in output and str(engine) in output, output
+    cli_checks={'windows':'1.0.0','git_bash':'1.0.0','bash_entry':bash_cli.splitlines()[0]}
     old_jobs=json.loads((backup/'cron/jobs.json').read_text(encoding='utf8'))['jobs']
     new_jobs=json.loads((home/'cron/jobs.json').read_text(encoding='utf8'))['jobs']
     old_by_id={j['id']:j for j in old_jobs};new_by_id={j['id']:j for j in new_jobs}
@@ -45,7 +56,7 @@ def verify(home, engine, backup):
             assert after[table]>=counts[table],(table,counts[table],after[table])
         retained=[new.execute('SELECT id,content FROM messages WHERE id=?',(row[0],)).fetchone() for row in sample]
         assert retained==sample
-    result={'version':'1.0.0','commit':commit,'pid':state['pid'],'platforms':platforms,
+    result={'version':'1.0.0','commit':commit,'pid':state['pid'],'platforms':platforms,'cli_checks':cli_checks,
             'heartbeat_fresh':True,'model_and_credentials_retained':True,'identity_retained':True,
             'cron_jobs_retained':len(new_jobs),'before_counts':counts,'after_counts':after,
             'old_message_sample_retained':True,'backup':str(backup),'checked_at':datetime.now(timezone.utc).isoformat()}

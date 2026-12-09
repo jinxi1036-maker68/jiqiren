@@ -104,3 +104,19 @@ gateway tree. Reconnection on the next normal tool call remains separate from
 this idle-release observation. Short idle samples cannot establish a permanent absence of
 leaks. Cache bounds, tool idle release and sustained-pressure idle recovery are
 deployed; no hard memory cap or interruption of busy work is claimed.
+
+## Git Bash version-report correction
+
+At 19:02 the formal employee's terminal resolved `~/bin/hermes` to a historical
+v0.23.1 shim, despite the live Feishu gateway and managed Windows CLI being v1.
+The user-bin shim was backed up and changed to forward to the managed CLI with
+no pinned old path. No gateway restart, model call or external message was used.
+
+Git Bash and the v1 native `terminal_tool` both replayed the screenshot's exact
+read-only command sequence and returned v1.0.0 / 2e0157dd, Python 3.14.9. The
+same published gateway PID remained alive and Feishu connected. The old pip
+metadata still exists; it describes a different installation, not live identity.
+Cutover acceptance now checks both shell entry points, preventing a successful
+Windows-only check from hiding an obsolete Bash entry. Runtime evidence and
+the original reply stay private; the public report contains only the defect
+and verified result.

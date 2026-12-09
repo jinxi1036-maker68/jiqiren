@@ -8,6 +8,16 @@ Runtime: `~/.hermes/tools/company-collection-ops/`. Local requests, ledgers,
 lessons, credentials and evidence **must not be committed** to this public repo.
 Tests use synthetic identities and a simulated platform.
 
+## Command entry consistency
+
+Git Bash's existing `~/bin/hermes` uses `hermes-cli.sh` to forward arguments to
+the managed `$HERMES_HOME/bin/hermes.exe` (default `~/.hermes`). It contains no
+versioned engine path. Back up the prior user-bin file before replacing it.
+`verify_v1_cutover.py` checks the live gateway, managed Windows CLI **and** Git
+Bash CLI against the same engine. Package metadata from an unrelated `pip show`
+is not evidence of the running gateway's version. The current retained package
+record is not uninstalled because existing company tools use that environment.
+
 ## Runtime memory
 
 `configure_memory.py` backs up the existing config and startup scripts before
