@@ -48,6 +48,21 @@ try {
     foreach ($entry in $selected.PSObject.Properties) {
         Set-Item -Path ('env:' + $entry.Name) -Value ([string]$entry.Value)
     }
+    # A login supervisor may retain retired PATH entries until the next login.
+    $retiredRoots=@(
+        (Join-Path $env:USERPROFILE 'hermes-agent-v0.21.0'),
+        (Join-Path $env:USERPROFILE 'hermes-agent-v0.23.1'),
+        (Join-Path $env:USERPROFILE 'AppData\Local\hermes\hermes-agent'),
+        (Join-Path $HermesHome 'installs\1b16b2e0e063e403')
+    )
+    $managedBin=Join-Path $HermesHome 'bin'
+    $keptPaths=@($env:PATH -split ';' | Where-Object {
+        $candidate=$_.Trim().Replace('/','\').TrimEnd('\')
+        $candidate -and $candidate -ne $managedBin -and -not @($retiredRoots | Where-Object {
+            $candidate -eq $_ -or $candidate.StartsWith($_+'\',[StringComparison]::OrdinalIgnoreCase)
+        }).Count
+    })
+    $env:PATH=(@($managedBin)+$keptPaths) -join ';'
     # The login supervisor can retain an older PATH than interactive shells.
     # Source installs need Git to report their real version/SHA after recovery.
     $gitExe = Join-Path $env:ProgramFiles 'Git\cmd\git.exe'

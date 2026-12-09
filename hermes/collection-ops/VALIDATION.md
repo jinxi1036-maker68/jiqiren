@@ -120,3 +120,30 @@ Cutover acceptance now checks both shell entry points, preventing a successful
 Windows-only check from hiding an obsolete Bash entry. Runtime evidence and
 the original reply stay private; the public report contains only the defect
 and verified result.
+
+## One retained version — Owner cleanup decision
+
+The Owner then explicitly requested retaining only v1.0.0. Bitable moved from
+the old AppData venv to the existing v1 PM environment; its six tools were listed
+through a native MCP handshake with no business API calls. Both collection cron
+interpreters moved too, with schedules/targets/payloads unchanged; previews made
+zero external writes. Nine package tests passed in the retained environment.
+
+Retired 0.21/0.23.1 source trees, the 0.20.4 AppData tree/nested copy, its old
+backup/test venv, old PM install registries, global 0.19 package, 0.18 tombstones,
+old installer and stale binaries/launch entries were removed. Six historical
+record folders were retained as data. A fresh five-database consistent backup
+passed independent restore probes. Old engine rollback artifacts are retired;
+data recovery uses v1 and the latest migrated config, not obsolete interpreters.
+
+The only primary engine tree is v1.0.0; Windows and Git Bash both resolve the
+same managed CLI after removing the redundant user-bin shim. A native idle exit
+and the original watcher's recovery succeeded after deletion. The live gateway
+reports v1.0.0/SHA, Feishu connected, and Bitable re-registered its tools and later
+recycled while idle. Read-only acceptance retains identity/model/credentials,
+all six schedules and historical samples. At 20:54 the original 20:00 reminder's
+receipt was verified using the migrated interpreter; no extra test message.
+
+Cutover acceptance now also checks absent retired artifacts, sole Windows CLI
+resolution, and migrated MCP/cron interpreters. Runtime PM dependency workspaces
+belong to this v1 source; its upstream `0.0.0` build label is not an old install.

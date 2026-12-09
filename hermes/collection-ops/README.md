@@ -10,13 +10,25 @@ Tests use synthetic identities and a simulated platform.
 
 ## Command entry consistency
 
-Git Bash's existing `~/bin/hermes` uses `hermes-cli.sh` to forward arguments to
-the managed `$HERMES_HOME/bin/hermes.exe` (default `~/.hermes`). It contains no
-versioned engine path. Back up the prior user-bin file before replacing it.
+Windows and Git Bash both resolve the single managed `~/.hermes/bin/hermes.exe`.
+After the Owner requested removal of every older installation, the redundant
+`~/bin/hermes` shim was removed too. The source launcher filters retired PATH
+entries inherited by the login supervisor; the user PATH no longer names the
+old AppData venv. Do not recreate a versioned alias or reinstall a retired copy.
 `verify_v1_cutover.py` checks the live gateway, managed Windows CLI **and** Git
 Bash CLI against the same engine. Package metadata from an unrelated `pip show`
-is not evidence of the running gateway's version. The current retained package
-record is not uninstalled because existing company tools use that environment.
+is not evidence of the running gateway's version. Old global packages were
+uninstalled. The official v1 source's `pyproject.toml` uses build metadata
+`0.0.0`; its PM dependency environment is part of this v1 install, with the live
+Git version/SHA as the runtime identity.
+
+`consolidate_v1.py` migrates Bitable and the two script-cron interpreters to the
+v1-owned PM environment, after a six-tool native probe and verified data backup.
+`Remove-LegacyHermes.ps1` defaults to a preflight: exact path allowlist, healthy
+v1, completed dependency migration and no process running from a deletion target.
+`-Apply` removes only the private manifest's approved targets. Active source,
+formal business data, unrelated Python and other applications stay in place.
+PowerShell 7 and literal extended paths handle legacy links/reserved filenames.
 
 ## Runtime memory
 
@@ -50,11 +62,13 @@ It also excludes an entirely Codex-specific transient Git credential overlay
 from the long-lived runtime (Windows PowerShell 5.1 drops its empty reset values),
 exposes installed Git, and checks the source checkout. User Git config is not edited.
 
-For policy rollback, first let business work finish. Restore the backed-up config
-and two startup scripts, then reload only the existing watcher and request a clean
-gateway restart. Preserve all newer business data; no database restore is needed
-for these config-only changes. The prior v1 engine/Feishu-only selection stays in
-place. Private before/after samples and file hashes live under the formal home's
+For memory-policy rollback, first let business work finish. Restore only the
+memory settings being reverted, retaining the migrated v1 interpreter paths.
+The latest matching runtime config/scripts are in the single-v1 data recovery
+point's `current-runtime/`, followed by the existing watcher's clean restart.
+Preserve all newer business data; no database restore is needed for config-only
+changes. Old engine rollback was retired by the Owner's single-v1 decision.
+Private before/after samples and file hashes live under the formal home's
 `state/collection-ops/memory-20261209/` and `backups/memory-policy-20261209-1718/`.
 
 The [versioned request interface](skills/ldp-platform-map/references/operation-interface.md)

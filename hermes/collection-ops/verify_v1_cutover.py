@@ -47,6 +47,19 @@ def verify(home, engine, backup):
     for key in old_by_id:
         for field in ('name','schedule','origin','script','no_agent','enabled'):
             assert old_by_id[key].get(field)==new_by_id[key].get(field),(key,field)
+    cleanup_checks={}
+    cleanup_file=home/'state/collection-ops/legacy-cleanup.private.json'
+    if cleanup_file.exists():
+        cleanup=json.loads(cleanup_file.read_text(encoding='utf-8-sig'))
+        assert all(not Path(p).exists() for p in cleanup['targets']), 'A retired artifact remains'
+        migrated=json.loads((home/'state/collection-ops/single-v1-config.private.json').read_text(encoding='utf8'))
+        assert current['mcp_servers']['company_feishu_bitable']['command']==migrated['interpreter']
+        assert all(j['interpreter']==migrated['interpreter'] for j in new_jobs if j.get('script'))
+        entries={str(Path(p).resolve()).casefold() for p in subprocess.check_output(['where.exe','hermes'],text=True).splitlines() if p.strip()}
+        assert entries=={str((home/'bin/hermes.exe').resolve()).casefold()},entries
+        assert not list(home.parent.glob('hermes-agent-v0.*'))
+        cleanup_checks={'retired_artifacts_absent':len(cleanup['targets']),'one_windows_entry':True,
+                        'mcp_and_cron_use_v1_environment':True}
     with closing(sqlite3.connect((backup/'state.db').as_uri()+'?mode=ro',uri=True)) as old:
         counts={table:old.execute(f'SELECT COUNT(*) FROM {table}').fetchone()[0] for table in ('sessions','messages','system_prompts')}
         sample=old.execute('SELECT id,content FROM messages ORDER BY id DESC LIMIT 10').fetchall()
@@ -56,7 +69,7 @@ def verify(home, engine, backup):
             assert after[table]>=counts[table],(table,counts[table],after[table])
         retained=[new.execute('SELECT id,content FROM messages WHERE id=?',(row[0],)).fetchone() for row in sample]
         assert retained==sample
-    result={'version':'1.0.0','commit':commit,'pid':state['pid'],'platforms':platforms,'cli_checks':cli_checks,
+    result={'version':'1.0.0','commit':commit,'pid':state['pid'],'platforms':platforms,'cli_checks':cli_checks,'cleanup_checks':cleanup_checks,
             'heartbeat_fresh':True,'model_and_credentials_retained':True,'identity_retained':True,
             'cron_jobs_retained':len(new_jobs),'before_counts':counts,'after_counts':after,
             'old_message_sample_retained':True,'backup':str(backup),'checked_at':datetime.now(timezone.utc).isoformat()}

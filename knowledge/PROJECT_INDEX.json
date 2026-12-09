@@ -153,6 +153,7 @@
       "未经需要预先堆新业务"
     ],
     "implementation_as_of": "2026-12-09",
+    "single_version_cleanup": "2026-12-09 20:54: Owner requested retaining only v1. Old 0.18/0.19/0.20.4/0.21/0.23.1 installations/remnants, old caches/installers/duplicate entries removed. One v1 engine with its PM dependencies; Windows/Bash resolve the same CLI. Bitable and two cron interpreters migrated; 20:00 scheduled reminder verified, Feishu/history checks passed. Fresh five-DB data recovery point verified; old-engine rollback retired.",
     "shell_entry_consistency": "2026-12-09 19:06: repaired an overlooked Git Bash shim pinned to v0.23.1; live gateway was v1.0.0. Native terminal replay now returns v1.0.0/SHA without restarting the gateway. Acceptance checks Windows and Bash CLI entries separately from pip metadata.",
     "memory_controls_state": "Native cache bounds and MCP idle release plus sustained-pressure idle recycling in the existing watcher deployed. Old browser simulation/Xianyu lab MCP disabled. Owned private memory about 882 to 570 MiB after warm recovery; formal Feishu/data/schedule acceptance repeated. Soft controls, not a hard cap or long-run leak proof.",
     "memory_idle_release_observed": "2026-12-09 17:38: Bitable stdio recycled after 600 idle seconds; descendants exited and owned private memory fell further to about 506 MiB. Normal next-use reconnect remains separately observed, with no test business writes.",
