@@ -98,6 +98,9 @@ The full read-only cutover check passed again: model/credentials/identity, all s
 schedules, historical row counts and old-message samples were retained.
 
 Private bytes for the owned process tree were about 882 MiB before, about 570 MiB
-after warm recovery. Short idle samples cannot establish a permanent absence of
+after warm recovery. At 17:37:37 the retained Bitable stdio server logged actual
+idle recycling; its child processes exited, leaving about 506 MiB in the formal
+gateway tree. Reconnection on the next normal tool call remains separate from
+this idle-release observation. Short idle samples cannot establish a permanent absence of
 leaks. Cache bounds, tool idle release and sustained-pressure idle recovery are
 deployed; no hard memory cap or interruption of busy work is claimed.

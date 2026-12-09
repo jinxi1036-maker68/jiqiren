@@ -237,6 +237,7 @@
     "created_at": "2026-10-15",
     "status": "2026-12-09_v1_cutover_verified_task_writes_pending",
     "memory_controls_as_of": "2026-12-09 17:31：旧模拟浏览器/闲鱼实验MCP停用；v1原生8份缓存/30分钟TTL/768MiB压力淘汰、表格工具600秒闲置回收及原守护的持续高占用空闲回收已部署。相关进程私有内存约882→570MiB，正式恢复及身份/模型/6调度/历史数据核对通过；不宣称硬内存封顶或长时无泄漏。",
+    "memory_idle_release_observed": "2026-12-09 17:38：飞书表格工具已实际按600秒闲置回收，相关子进程退出，正式网关进程树约506MiB；下一次正常工具调用的重新唤醒另行观察，无测试业务写入。",
     "purpose": "在既有业务知识库旁同步建设Hermes数字员工开发档案；由Codex在本地盘点并训练Hermes，不预设灵生后台菜单及用户操作习惯",
     "entry": "hermes/README.md",
     "phase_one_task": "hermes/tasks/PHASE_01_LOCAL_AUDIT.md",
