@@ -67,3 +67,37 @@ full-workflow fee savings. No extra task submission/group test was performed.
 
 Runtime evidence and restore manifest are private local files. Public report:
 `knowledge/reports/2026-12-09_HERMES_COLLECTION_OPTIMIZATION.md`.
+
+## Memory cleanup and growth controls
+
+The formal v1 employee was measured, then the two historical lab MCP processes
+were disabled. The retained Bitable MCP is configured for lazy registration and
+600-second idle recycling. Its advertised schema TTL is zero, so current cold
+startup still refreshes schemas. A setting is not evidence of a cold no-spawn.
+
+`powershell -NoProfile -File hermes/collection-ops/tests/memory-policy.tests.ps1`
+passed 12 synthetic decisions: spikes, sustained pressure, foreground/background
+work, stale or wrong-PID status, restart cooldown, replacement processes, child
+pressure, recovered pressure, startup grace and unknown activity.
+`python -m unittest discover -s hermes/collection-ops/tests -p test_idle_recycle.py`
+passed four tests for busy/unknown work, PID incarnation, non-force ACK and lost
+ACK. They make no model or external business calls.
+
+The official upstream runner passed 50 tests, zero failures, two Linux-only skips:
+`test_agent_cache_pressure.py`, `test_restart_wait_unreal_work.py`, and
+`test_mcp_pure_contracts.py`. These verify the native safeguards, not long-term
+production memory behavior. The three deployed PowerShell scripts parsed, and
+the pinned source launcher's version check passed under Windows PowerShell 5.1.
+
+A real idle native-exit request and recovery through the existing watcher were
+observed. During recovery, inherited temporary Git environment triples caused
+unknown code identity; adding a preflight exposed the failure. The launcher now
+excludes that entirely Codex-specific transient overlay, and recovery reported the
+correct v1.0.0/SHA and connected Feishu. No fabricated version stamp or core patch.
+The full read-only cutover check passed again: model/credentials/identity, all six
+schedules, historical row counts and old-message samples were retained.
+
+Private bytes for the owned process tree were about 882 MiB before, about 570 MiB
+after warm recovery. Short idle samples cannot establish a permanent absence of
+leaks. Cache bounds, tool idle release and sustained-pressure idle recovery are
+deployed; no hard memory cap or interruption of busy work is claimed.
