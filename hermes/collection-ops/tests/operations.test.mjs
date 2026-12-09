@@ -3,7 +3,8 @@ import assert from 'node:assert/strict';
 import * as fs from 'node:fs/promises';
 import os from 'node:os';
 import path from 'node:path';
-import { runOperation, sha256, validateRequest, acquireAccountLock } from '../operations.mjs';
+import { runOperation, sha256, validateRequest, acquireAccountLock, recoverAccountLock } from '../operations.mjs';
+import { spawnSync } from 'node:child_process';
 import { resolveFields } from '../form-fields.mjs';
 
 export function fixture() {
@@ -85,7 +86,9 @@ test('10 disconnect after submit reconciles without double write; 429 waits',asy
   const r2=fixture();r2.operation_id='op-rate';r2.origin.message_id='rate-message';
   p.inspect=async()=>{const e=new Error('rate limited');e.status=429;e.retryAfter=300;throw e;};
   await assert.rejects(runOperation(r2,p,opts),/rate limited/);
-  // Inspect failures also retain Retry-After (outer checkpoint).
+  const saved=JSON.parse(await fs.readFile(path.join(opts.root,'operations','op-rate.private.json'),'utf8'));
+  assert.ok(Date.parse(saved.retry_at)>Date.now());
+  assert.equal((await runOperation(r2,p,opts)).status,'waiting');
 });
 test('11 resumed next day preserves explicit date and exact person ID',async t=>{
   const opts=await setup(t),r=fixture(),p=new FakePlatform();opts.now=()=>new Date('2026-12-10T02:00:00Z');
@@ -115,4 +118,17 @@ test('edit rejects team change, including immediately before submission',async t
   const opts=await setup(t),r=fixture(),p=new FakePlatform();const i=r.items[0];i.action='edit';i.spec.sop.scope='specified_tasks';i.target_task_id='42';i.expected_current={collection_hours:6};
   let reads=0;p.read=async()=>({task_id:'42',collection_hours:++reads===1?6:8});
   const result=await runOperation(r,p,opts);assert.equal(result.items[0].error,'CONCURRENT_CHANGE_RECONFIRM');assert.equal(p.submissions,0);
+});
+
+test('dead process lock recovers into reconciliation without another submission',async t=>{
+  const opts=await setup(t),r=fixture(),p=new FakePlatform(),submit=p.submit.bind(p);
+  p.submit=async()=>{await submit();throw new Error('lost response');};
+  await runOperation(r,p,opts);
+  await acquireAccountLock(opts.root,r.account_id);
+  await assert.rejects(recoverAccountLock(opts.root,r.account_id),/STILL_ALIVE/);
+  const child=spawnSync(process.execPath,['-e','process.stdout.write(String(process.pid))'],{encoding:'utf8'});
+  assert.equal(child.status,0);
+  await fs.writeFile(path.join(opts.root,'locks',sha256(r.account_id),'owner.json'),JSON.stringify({pid:Number(child.stdout)}));
+  await recoverAccountLock(opts.root,r.account_id);
+  assert.equal((await runOperation(r,p,opts)).status,'verified');assert.equal(p.submissions,1);
 });

@@ -1,0 +1,56 @@
+# Validation and deployment — 2026-12-09
+
+## Local package
+
+`node --test hermes/collection-ops/tests/operations.test.mjs` — 16 passed,
+including the 14 planned historical cases, concurrent team edits and dead-process lock recovery.
+`python -m unittest discover -s hermes/collection-ops/tests -p 'test_*.py'` —
+5 passed: message preview/dedup/readback, disconnected send reconciliation,
+unknown outcome without resubmission, incremental candidate recording and the
+Owner P2P target (which is not listed by Feishu's group-membership endpoint).
+
+These are synthetic behavioral tests. They do not certify real LDP submission,
+Feishu delivery, current device ownership or recipient claim.
+
+Native hook dispatch was exercised in isolated homes on v0.23.1 and v1.0.0:
+correction and failed-tool events each produced a candidate, without loading a
+whole transcript or modifying formal SOP. No model requests or external writes.
+
+## v1.0.0 evaluation
+
+Core commit `2e0157dd930767521e3f9ed1a7f61a7b59a0576d`, official release tag.
+Official Feishu plugin pinned to release-catalog commit
+`e4bebe24b33aabd1680aec8409b6d79699b3a8d0`; the installer initially offered a
+newer live-catalog pin, then it was explicitly reinstalled at the release pin.
+The evaluation has no production channel credentials or scheduler.
+
+Canonical upstream runner, three files:
+
+```
+scripts/run_tests.sh tests/hermes_cli/test_left_core_feishu.py \
+  tests/agent/test_compression_persistence.py \
+  tests/agent/test_compaction_archive_once.py -j 1 -q --file-timeout 90
+```
+
+57 passed, zero failed. This is a focused subset, not a claim about all upstream
+tests. A private consistent copy of the formal DB opened through v1's public
+storage interface: session/message/system-prompt counts and a recent-message
+sample hash were retained. The production database was not migrated.
+
+Both native engines returned the expected synthetic SOP-only decision with
+all tools vetoed, using the existing Agnes provider. The test budget recorded
+23 physical/reserved requests in total, below the agreed maximum 24. Native
+streaming probe usage was not captured, so those turns cannot certify cost
+non-regression.
+
+## Production boundary
+
+Formal engine remains v0.23.1; Feishu connected, current-PID platform count one.
+Short skills, local execution tooling, incremental learning and two collection
+cron scripts are deployed. A normal business write was not performed.
+The new browser adapter deliberately remains held: current UI exposes SN
+assignment/App claim, and no-autosave/full detail/recipient proof is incomplete.
+Do not enable its writes or cut over the engine based only on these tests.
+
+Runtime evidence and restore manifest are private local files. Public report:
+`knowledge/reports/2026-12-09_HERMES_COLLECTION_OPTIMIZATION.md`.

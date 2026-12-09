@@ -7,6 +7,7 @@ import json
 from pathlib import Path
 import shutil
 import sqlite3
+from contextlib import closing
 from datetime import datetime, timezone
 
 
@@ -18,13 +19,20 @@ def digest(path):
     return h.hexdigest()
 
 
-def snapshot(home: Path, destination: Path):
+def snapshot(home: Path, destination: Path, resume=False):
     home, destination = home.resolve(), destination.resolve()
-    if destination.exists():
+    if destination.exists() and (not resume or (destination / 'manifest.private.json').exists()):
         raise ValueError('Destination must be new; do not overwrite a recovery point')
-    destination.mkdir(parents=True)
+    destination.mkdir(parents=True, exist_ok=resume)
     manifest = {'created_at': datetime.now(timezone.utc).isoformat(),
                 'source_home': str(home), 'files': {}, 'databases': {}}
+    def copy_file(src, dst):
+        src, dst = Path(src), Path(dst)
+        if not (resume and dst.exists() and src.stat().st_size == dst.stat().st_size
+                and src.stat().st_mtime_ns == dst.stat().st_mtime_ns):
+            shutil.copy2(src, dst)
+        return str(dst)
+
     for name in ('config.yaml', '.env', 'SOUL.md', 'AGENTS.md', 'USER.md',
                  'MEMORY.md', 'skills', 'plugins', 'cron', 'memories',
                  'gateway-service', 'tools', 'state/gateway-runtime.json'):
@@ -32,14 +40,15 @@ def snapshot(home: Path, destination: Path):
         if not src.exists():
             continue
         if src.is_dir():
-            shutil.copytree(src, dst, ignore=shutil.ignore_patterns('__pycache__', 'node_modules', '.git', '*.db-wal', '*.db-shm'))
+            shutil.copytree(src, dst, dirs_exist_ok=resume, copy_function=copy_file,
+                            ignore=shutil.ignore_patterns('__pycache__', 'node_modules', '.git', '*.db-wal', '*.db-shm'))
         else:
             dst.parent.mkdir(parents=True, exist_ok=True)
-            shutil.copy2(src, dst)
+            copy_file(src, dst)
     for src in sorted(home.glob('*.db')):
         dst = destination / src.name
-        with sqlite3.connect(src.as_uri() + '?mode=ro', uri=True, timeout=30) as source:
-            with sqlite3.connect(dst) as target:
+        with closing(sqlite3.connect(src.as_uri() + '?mode=ro', uri=True, timeout=30)) as source:
+            with closing(sqlite3.connect(dst)) as target:
                 source.backup(target, pages=4096, sleep=0.05)
                 result = target.execute('PRAGMA quick_check').fetchall()
                 if result != [('ok',)]:
@@ -48,7 +57,7 @@ def snapshot(home: Path, destination: Path):
         # Restore to a separate file, then check that the restored DB opens and agrees.
         probe = destination / (src.name + '.restore-probe')
         shutil.copy2(dst, probe)
-        with sqlite3.connect(probe.as_uri() + '?mode=ro', uri=True) as restored:
+        with closing(sqlite3.connect(probe.as_uri() + '?mode=ro', uri=True)) as restored:
             if restored.execute('PRAGMA quick_check').fetchall() != [('ok',)]:
                 raise RuntimeError('Restore probe failed')
             restored_tables = [r[0] for r in restored.execute("SELECT name FROM sqlite_master WHERE type='table'")]
@@ -71,5 +80,6 @@ if __name__ == '__main__':
     parser = argparse.ArgumentParser()
     parser.add_argument('--home', required=True, type=Path)
     parser.add_argument('--destination', required=True, type=Path)
+    parser.add_argument('--resume', action='store_true', help='Finish an incomplete recovery point; never overwrites a completed manifest')
     args = parser.parse_args()
-    snapshot(args.home, args.destination)
+    snapshot(args.home, args.destination, args.resume)

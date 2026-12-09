@@ -1,0 +1,4 @@
+name: company_collection_learning
+version: 1.0.0
+description: Incremental collection-operation lessons for the existing Hermes.
+kind: standalone

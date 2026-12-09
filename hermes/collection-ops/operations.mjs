@@ -83,6 +83,18 @@ export async function acquireAccountLock(root, account) {
   return async () => fs.rm(lock, { recursive: true });
 }
 
+export async function recoverAccountLock(root, account) {
+  const lock = path.join(root, 'locks', sha256(account));
+  const owner = await readJson(path.join(lock, 'owner.json'));
+  required(owner && Number.isInteger(owner.pid), 'LOCK_OWNER_UNKNOWN_DO_NOT_STEAL');
+  try { process.kill(owner.pid, 0); throw new Error('LOCK_OWNER_STILL_ALIVE'); }
+  catch (e) { if (e.code !== 'ESRCH') throw e; }
+  // Process death is established, not inferred from a timeout. The operation
+  // file remains untouched: subsequent execution must reconcile submissions.
+  await fs.rm(lock, {recursive:true});
+  return {recovered:true, next_action:'reconcile_existing_operation'};
+}
+
 export function compareDetails(actual, spec, request) {
   const checks = {};
   const wanted = {
@@ -217,6 +229,12 @@ export async function runOperation(input, adapter, { root, now = () => new Date(
         if (match.task_ids?.length === 1) await verify(item, record, match.task_ids[0]);
         else { record.error = 'OUTCOME_UNKNOWN_QUERY_ONLY'; await save(); }
       } catch (error) {
+        if (error.status === 429) {
+          const seconds = Number(error.retryAfter);
+          const date = Date.parse(error.retryAfter);
+          const delay = Number.isFinite(seconds) && seconds >= 0 ? seconds * 1000 : Number.isFinite(date) ? Math.max(0, date - now()) : 300000;
+          state.retry_at = new Date(+now() + delay).toISOString();
+        }
         record.error = error.message;
         record.status = ['submitted', 'unverified'].includes(record.status) ? 'unverified' : 'failed';
         await save();
