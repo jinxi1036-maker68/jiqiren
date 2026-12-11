@@ -1,7 +1,7 @@
 {
   "schema_version": "personal_ip_state_v1",
-  "date": "2026-12-08",
-  "status": "v0_5_plain_pitfalls_slow_trust_script_022_drafted",
+  "date": "2026-12-11",
+  "status": "v0_5_broad_hook_traffic_recovery_script_023_drafted",
   "owner_confirmed": {
     "founder_real_person_on_camera": true,
     "personal_ip_not_corporate_account": true,
@@ -43,14 +43,14 @@
     "measured_posts": 2,
     "verified_social_leads": 0,
     "accounts_verified": false,
-    "draft_scripts": 13,
+    "draft_scripts": 14,
     "recorded_posts": 4,
     "archived_rejected_scripts": 1,
     "superseded_scripts": 1,
     "owner_positive_feedback_not_confirmed_published": 1,
-    "indexed_script_records": 22
+    "indexed_script_records": 23
   },
-  "next_step": "Owner审阅IP-20261207-021 v0.2（抢手速坑）与IP-20261208-022（光线反光坑·均为V0.5零提平台纯干货）；验收019成片并确认012-019发布数据。",
+  "next_step": "Owner审阅IP-20261211-023（大号遥控车+12.10王兴兴/杭州禁遥控破圈测试稿），并补充近两条低播放视频的具体编号与后台完播/3秒留存数据以便复盘。",
   "links": {
     "index": "personal-ip/knowledge/00_START_HERE.md",
     "diagnosis_v0_2": "personal-ip/research/2026-11-25_IP_SYSTEM_DIAGNOSIS_AND_OPTIMIZATION_V0_2.md",
@@ -59,8 +59,8 @@
   },
   "data_provenance": "Owner reports goals and preference; publication and performance of 001-002 owner-reported without backend screenshots; 009 is new draft awaiting Owner review",
   "latest_script": {
-    "id": "IP-20261208-022",
-    "path": "personal-ip/scripts/2026/12/IP-20261208-022.md",
+    "id": "IP-20261211-023",
+    "path": "personal-ip/scripts/2026/12/IP-20261211-023.md",
     "status": "DRAFT_V0_1_AWAITING_OWNER"
   },
   "latest_copywriting_research": "personal-ip/research/2026-11-25_DOUYIN_TRAFFIC_AND_ANTI_CHRONOLOGICAL_SCRIPT_MECHANICS.md",
