@@ -40,7 +40,7 @@ def snapshot(home: Path, destination: Path, resume=False, parent: Path | None = 
 
     names = ['config.yaml', '.env', 'SOUL.md', 'AGENTS.md', 'USER.md',
                  'MEMORY.md', 'skills', 'plugins', 'cron', 'memories',
-                 'gateway-service', 'scripts', 'state/gateway-runtime.json', 'state/collection-ops']
+                 'gateway-service', 'scripts', 'hooks', 'sessions/sessions.json', 'state/gateway-runtime.json', 'state/collection-ops']
     names += ['tools/company-collection-ops', 'bin/hermes.exe', 'bin/hermes-acp.exe'] if parent else ['tools']
     for name in names:
         src, dst = home / name, destination / name

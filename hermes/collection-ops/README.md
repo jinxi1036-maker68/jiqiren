@@ -89,3 +89,30 @@ Do not restore only an old executable after a database migration. Stop the
 single startup chain, reconcile any uncertain external submissions, then
 restore the matching executable target, config and database as a set. Never
 overwrite a live SQLite file or discard an uncertain task to make a test pass.
+
+## 2026-12-12 maintenance
+
+The gateway startup hook lives under `hooks/collection_health`. It uses the
+same gateway PID and reads the existing watchdog sample. Seven rotating files
+and `health/latest.json` live under the private collection state. DNS health
+and SDK connection events are separate from delivery receipts. The latest
+sample may predate a reboot, so always check its time and PID.
+
+A normal scheduled invocation writes a ticket under `outbox`. It retains a
+digest and deadline. The worker rechecks the date, current enabled job,
+target and content before a retry. The reminder window is one hour and the
+forecast window is four hours, with at most sixteen attempts. Automatic
+recovery never posts to a group. A later explicit request with the day's
+figures uses `--kind late-forecast` and defaults to preview. Unknown POST
+outcomes remain query-only. Check both native cron history and the local
+receipt because successful recovery does not rewrite a failed cron record.
+
+For rollback, use the private deployment manifest and pre-change recovery
+point. Drain active turns first. Restore changed code and settings as a unit,
+including the prior plugin and skills. Move the new startup hook outside
+the hooks directory if reverting. Preserve later memory additions, requests,
+receipts and business data. Recover selectively from archived notes or routing
+rows only where appropriate. Never overwrite the current database to revert
+a config change. Keep only V1 and Feishu. After native idle recycle, verify
+PID, heartbeat, connection and six job definitions. Reconcile outstanding
+external actions by ID before resuming.

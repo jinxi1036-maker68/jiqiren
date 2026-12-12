@@ -147,3 +147,12 @@ receipt was verified using the migrated interpreter; no extra test message.
 Cutover acceptance now also checks absent retired artifacts, sole Windows CLI
 resolution, and migrated MCP/cron interpreters. Runtime PM dependency workspaces
 belong to this v1 source; its upstream `0.0.0` build label is not an old install.
+
+## 2026-12-12 incident replay
+
+22 Node and 18 Python tests passed. Additional V1 hook dispatch in an isolated
+temporary home vetoed a retired script, allowed prepare-run and returned
+unverified for a failed readback with exit code zero. A live read-only
+five-page history check completed. The gateway loaded the hooks and
+emitted over 50 health samples after a clean idle recycle. Outage recovery
+and task creation tests used fakes. See the [sanitized report](../../knowledge/reports/2026-12-12_HERMES_RELIABILITY.md).
