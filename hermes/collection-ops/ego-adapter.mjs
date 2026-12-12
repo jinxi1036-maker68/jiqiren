@@ -46,6 +46,10 @@ export class EgoAdapter {
     return option;
   }
   async prepare(request, item) {
+    if (this.config.autosave_verified !== false || !this.config.autosave_evidence)
+      throw new Error('AUTOSAVE_NOT_ESTABLISHED_READ_ONLY');
+    if (request.mode === 'execute' && this.config.write_adapter_status !== 'verified')
+      throw new Error('LIVE_CONTRACT_PENDING_OBSERVATION');
     if (item.action === 'edit') {
       await this.openTask(item.target_task_id, 'edit');
     } else {
@@ -55,7 +59,7 @@ export class EgoAdapter {
     }
     // Form no-autosave behavior must be established on this deployed layout;
     // never infer it merely because a save button exists.
-    if (this.config.autosave_verified !== false || !this.config.autosave_evidence) throw new Error('AUTOSAVE_NOT_ESTABLISHED_READ_ONLY');
+
     await bindForm(this.page);
     await this.page.fill(field('task_name', 'input'), item.spec.task_name);
     await this.choose('project', item.spec.project.name);
@@ -85,7 +89,11 @@ export class EgoAdapter {
   }
   async submit() {
     if (!this.ownsDialog) throw new Error('NO_OWNED_PREPARED_DIALOG');
+    if (this.config.write_adapter_status !== 'verified') throw new Error('LIVE_CONTRACT_PENDING_OBSERVATION');
     const button = css('.ant-modal button.ant-btn-primary');
+    const controls = await this.page.evaluate(() => [...document.querySelectorAll('.ant-modal button.ant-btn-primary')]
+      .filter(e=>e.getBoundingClientRect().width && !e.disabled).map(e=>e.innerText.replace(/\s/g,'')));
+    if(controls.length!==1 || !['确定','提交','创建','保存'].includes(controls[0])) throw new Error('SUBMIT_NOT_UNIQUE');
     await this.page.click(button); // exactly once; timeout is an unknown result
     this.ownsDialog = false;
     return { click_dispatched:true, outcome:'unverified' };

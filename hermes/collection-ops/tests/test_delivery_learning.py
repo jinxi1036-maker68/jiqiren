@@ -45,6 +45,17 @@ class FakeFeishu:
 
 
 class DeliveryLearning(unittest.TestCase):
+    def test_legacy_write_guard_and_false_success(self):
+        for cmd in ['ego-browser nodejs -e "await import(\'file:///tmp/ldp_final_x.mjs\')"',
+                    'node ldp_dodel.mjs','node ldp_t1w.mjs']:
+            self.assertEqual(learning._before_tool('terminal',{'command':cmd})['action'],'block')
+        for cmd in ['node ldp_check.mjs','node prepare-run.mjs','node ldp_bind_verify.mjs','cat ldp_final_x.mjs']:
+            self.assertIsNone(learning._before_tool('terminal',{'command':cmd}))
+        for line in ('DONE: false','a1 ERR at readback: ReferenceError'):
+            receipt = learning._transform('terminal',json.dumps({'output':line,'exit_code':0}))
+            self.assertEqual(json.loads(receipt)['status'],'unverified')
+        self.assertIsNone(learning._transform('terminal',{'output':'DONE: true'}))
+
     def payload(self):
         return {'business_date': '2026-12-09', 'message_type': 'forecast', 'target': 'synthetic-chat',
                 'content_version': 'v1', 'text': '合成消息', 'authorization_evidence': 'synthetic original instruction'}

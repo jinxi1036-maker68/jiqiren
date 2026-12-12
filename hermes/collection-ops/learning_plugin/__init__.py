@@ -50,6 +50,41 @@ def _pre_turn(user_message='', session_id='', platform='', turn_id='', **_):
     return None
 
 
+# A guard for observed bypasses, not a sandbox for arbitrary programs.
+def _before_tool(tool_name='', args=None, **_):
+    if tool_name not in {'terminal','execute_code','write_file','patch','browser_console','browser_evaluate'} or not isinstance(args, dict):
+        return None
+    raw = '\n'.join(str(args.get(k) or '') for k in ('command','path','code','script','content','new_string','expression'))
+    retired = re.search(r'(?i)\bldp[_-](?:final|t1w|dodel|del_dup|task_batch|create|submit|batch|newtask|edit_task)[\w.-]*\.(?:m?js|py|cjs)\b', raw)
+    if tool_name == 'terminal' and retired and not re.search(r'(?i)\b(?:import|node(?:js)?|python[3]?|ego-browser|require)\b',raw):
+        retired = False
+    controls = re.search(r'\.click\s*\(|dispatchEvent|\.submit\s*\(|\.press\s*\(',raw)
+    write = re.search(r'删除|提交|确定|确认|保\s*存|ant-btn-primary|\.submit\s*\(|Popconfirm',raw,re.I)
+    ldp = re.search(r'ldp[_.-]|lingrobotics|新建任务|任务名称|采集设备|taskSpace\s*\(', raw,re.I)
+    if retired or (ldp and controls and write and re.search(r'新建任务|任务名称|删除|TNAME|任务管理|编辑任务|/task[s/-]|采集总时长',raw,re.I)):
+        return {'action':'block','message':'禁止临时脚本提交或删除灵生任务。用 company-collection-ops/prepare-run.mjs 和原消息台账；提交过只对账。无授权页面时保留待办，继续只读核实。'}
+    return None
+
+
+def _terminal_issue(value):
+    return isinstance(value,dict) and bool(re.search(
+        r'(?im)^\s*(?:DONE:\s*false\b|(?:a\d+\s+)?ERR at readback\b|readback err\b)',
+        str(value.get('output') or '')))
+
+
+def _transform(tool_name='', result=None, **_):
+    if tool_name not in ('terminal','process_manage'):
+        return None
+    try:
+        value = json.loads(result) if isinstance(result,str) else result
+    except ValueError:
+        value = {'output':result}
+    if not _terminal_issue(value):
+        return None
+    return json.dumps({**value,'success':False,'status':'unverified','error':
+        '未核实，进程退出码不代表业务成功。停止写入，只查询原操作和平台详情，禁止自动重提、删除。'},ensure_ascii=False)
+
+
 def _post_tool(tool_name='', result=None, session_id='', tool_call_id='', **kwargs):
     value = result if result is not None else kwargs.get('tool_result')
     if isinstance(value, str):
@@ -62,6 +97,9 @@ def _post_tool(tool_name='', result=None, session_id='', tool_call_id='', **kwar
         return None
     failed = (kwargs.get('status') in ('error', 'cancelled') or value.get('error') or value.get('isError')
               or value.get('success') is False or value.get('ok') is False)
+    if tool_name in ('terminal','process_manage') and _terminal_issue(value):
+        failed = True
+        value = {**value, 'error':'readback_failed_query_only'}
     exit_code = value.get('exit_code')
     if failed or isinstance(exit_code, int) and exit_code != 0:
         _record('tool_failure', json.dumps({'tool': tool_name, 'error': value.get('error') or kwargs.get('error_message'), 'exit_code': exit_code}, ensure_ascii=False),
@@ -69,10 +107,14 @@ def _post_tool(tool_name='', result=None, session_id='', tool_call_id='', **kwar
 
 
 def register(ctx):
+    ctx.register_hook('pre_tool_call', _before_tool)
+    ctx.register_hook('transform_tool_result', _transform)
     ctx.register_hook('pre_llm_call', _pre_turn)
     ctx.register_hook('post_tool_call', _post_tool)
     ctx.register_system_prompt_section('company_collection_learning.usage',
         '采集业务：纠正与工具失败按当轮记录到 state/collection-ops/lessons；新方法主动记录候选及来源。'
         '只读相关候选和证据，普通方法经回放与预检后可更新；正式SOP、业务规则、授权仅按明确原指令。'
-        '续跑先读 operation_id 对应台账，关键日期、SOP版本、范围和排除ID不可由压缩摘要重猜。',
+        '续跑先读 operation_id 对应台账，关键日期、SOP版本、范围和排除ID不可由压缩摘要重猜。'
+        '灵生建改只能经统一工具。禁止用临时脚本提交、自动删重。提交不明先停写，只对账。核对任务详情、人员映射及领取状态分别报告。'
+        '禁止凭旧空间号另开空间，入口不可用先保留请求并报告具体缺口。',
         position='after_memory', max_chars=400)

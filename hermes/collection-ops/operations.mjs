@@ -17,7 +17,7 @@ export function validateRequest(input) {
   required(Array.isArray(r.items) && r.items.length > 0, 'ITEMS_REQUIRED');
   r.mode ??= 'preview';
   required(['preview', 'execute', 'reconcile'].includes(r.mode), 'INVALID_MODE');
-  const ids = new Set();
+  const ids = new Set(), specs = new Set();
   for (const item of r.items) {
     required(safeId(item.item_id) && !ids.has(item.item_id), 'UNIQUE_ITEM_ID_REQUIRED');
     ids.add(item.item_id);
@@ -29,6 +29,10 @@ export function validateRequest(input) {
     required(item.spec.sop.scope !== 'draft_only', 'DRAFT_SOP_CANNOT_WRITE_TASK');
     required(item.action !== 'edit' || item.spec.sop.scope === 'specified_tasks', 'FUTURE_SOP_CANNOT_EDIT');
     const s = item.spec;
+    const key = canonical([item.action, item.target_task_id ?? null, s.task_name, s.person?.id, s.project?.id,
+      s.device?.id, s.sop.sha256, s.collection_hours, s.delivery_hours, s.open_annotation]);
+    required(!specs.has(key), 'DUPLICATE_ITEM_IN_BATCH');
+    specs.add(key);
     required(s.task_name && [...s.task_name].length <= 20, 'TASK_NAME_REQUIRED_MAX_20');
     required(s.project?.id && s.project?.name && s.person?.id && s.person?.name && s.device?.id && s.device?.label, 'EXACT_IDENTITIES_REQUIRED');
     required(s.device.binding_person_id && s.device.binding_evidence && s.device.valid_on === r.business_date, 'DATED_DEVICE_BINDING_REQUIRED');
@@ -40,6 +44,7 @@ export function validateRequest(input) {
     if (item.action === 'edit') {
       required(item.target_task_id && item.expected_current, 'EDIT_REQUIRES_TARGET_AND_EXPECTED_VALUES');
       required(!(r.exclude_task_ids ?? []).map(String).includes(String(item.target_task_id)), 'EXCLUDED_TASK');
+      required(Object.keys(item.expected_current).length > 0, 'EDIT_SNAPSHOT_REQUIRED');
     }
     if (r.mode === 'execute') {
       required(r.authorization?.evidence && r.authorization?.actor_id === r.origin.actor_id &&
@@ -158,13 +163,20 @@ export async function runOperation(input, adapter, { root, now = () => new Date(
       // batch needs another source message, with the explicit intent retained.
       const sourcePath = path.join(root, 'sources', `${sha256(canonical(request.origin))}.private.json`);
       const previous = await readJson(sourcePath);
+      // Extra metadata (e.g. reply thread) must never turn a replay into a new source.
+      const stable = path.join(root, 'sources', sha256(canonical([request.origin.chat_id, request.origin.message_id])) + '.private.json');
+      const same = await readJson(stable);
+      required(!same || same.operation_id === request.operation_id, 'SOURCE_MESSAGE_ALREADY_HAS_OPERATION');
       required(!previous || previous.operation_id === request.operation_id, 'SOURCE_MESSAGE_ALREADY_HAS_OPERATION');
+      await atomicJson(stable, { operation_id: request.operation_id });
       await atomicJson(sourcePath, { operation_id: request.operation_id });
       state = { schema_version: 1, operation_id: request.operation_id, fingerprint, request: identityPayload(request), items: {} };
       await save();
     }
     if (state.retry_at && Date.parse(state.retry_at) > +now()) return { status: 'waiting', retry_at: state.retry_at, operation_id: request.operation_id };
     delete state.retry_at;
+    const stopAfterUnknown = rec => rec?.status === 'unverified' || rec?.status === 'submitted';
+    const recovering = Object.values(state.items).some(stopAfterUnknown);
     const needsBrowser = request.items.some(i => i.action !== 'draft_sop' && state.items[i.item_id]?.status !== 'verified');
     if (needsBrowser) {
       const context = await read(() => adapter.inspect(request));
@@ -186,7 +198,7 @@ export async function runOperation(input, adapter, { root, now = () => new Date(
         if (['submitted', 'unverified'].includes(record.status)) {
           const match = await read(() => adapter.lookup(request, item, record));
           record.reconciliation_path = await evidence(`${item.item_id}-lookup`, match);
-          if (match.task_ids?.length === 1) {
+          if (match.task_ids?.length === 1 && match.complete === true && match.task_ids[0] != null && String(match.task_ids[0]).trim()) {
             await verify(item, record, match.task_ids[0]);
             continue;
           }
@@ -201,7 +213,7 @@ export async function runOperation(input, adapter, { root, now = () => new Date(
           record.status = 'unverified'; record.error = 'OUTCOME_UNKNOWN_QUERY_ONLY';
           await save(); continue;
         }
-        if (request.mode === 'reconcile') continue;
+        if (recovering || request.mode === 'reconcile') continue;
         if (item.action === 'edit') {
           const current = await read(() => adapter.read(String(item.target_task_id), request, item));
           required(Object.entries(item.expected_current).every(([k, v]) => canonical(current[k]) === canonical(v)), 'CONCURRENT_CHANGE_RECONFIRM');
@@ -226,7 +238,7 @@ export async function runOperation(input, adapter, { root, now = () => new Date(
         record.submit_receipt_path = await evidence(`${item.item_id}-submit`, receipt);
         record.status = 'unverified'; await save();
         const match = await read(() => adapter.lookup(request, item, record));
-        if (match.task_ids?.length === 1) await verify(item, record, match.task_ids[0]);
+        if (match.task_ids?.length === 1 && match.complete === true && match.task_ids[0] != null && String(match.task_ids[0]).trim()) await verify(item, record, match.task_ids[0]);
         else { record.error = 'OUTCOME_UNKNOWN_QUERY_ONLY'; await save(); }
       } catch (error) {
         if (error.status === 429) {
@@ -243,10 +255,13 @@ export async function runOperation(input, adapter, { root, now = () => new Date(
         if (record.status === 'failed' && adapter.discard) {
           try { await adapter.discard(request, item); } catch { /* keep evidence */ }
         }
-        if (error.status === 429 || error.message.includes('BUSY')) break;
+        if (error.status === 429 || error.message.includes('BUSY') || record.status === 'failed') break;
       }
+      if (stopAfterUnknown(record)) break;
     }
-    return { operation_id: request.operation_id, status: Object.values(state.items).every(i => i.status === 'verified') ? 'verified' : 'pending',
+    return { operation_id: request.operation_id, status: request.items.every(i => state.items[i.item_id]?.status === 'verified') ? 'verified' :
+        request.items.every(i => ['verified','prepared'].includes(state.items[i.item_id]?.status)) &&
+        request.items.every(i => !state.items[i.item_id]?.error) ? 'prepared' : 'pending',
       items: Object.entries(state.items).map(([item_id, { status, task_id, checks, error, evidence_path }]) => ({ item_id, status, task_id, checks, error, evidence_path })),
       retry_at: state.retry_at, state_path: file };
   } catch (error) {

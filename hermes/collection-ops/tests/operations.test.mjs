@@ -132,3 +132,34 @@ test('dead process lock recovers into reconciliation without another submission'
   await recoverAccountLock(opts.root,r.account_id);
   assert.equal((await runOperation(r,p,opts)).status,'verified');assert.equal(p.submissions,1);
 });
+
+test('readback ReferenceError halts batch, next invocation only reconciles',async t=>{
+  const opts=await setup(t),r=fixture(),p=new FakePlatform();
+  const next=structuredClone(r.items[0]); next.item_id='2'; next.spec.task_name='下一件';r.items.push(next);
+  const lookup=p.lookup.bind(p); p.lookup=async()=>{ throw new ReferenceError('TNAME is not defined'); };
+  const first=await runOperation(r,p,opts);
+  assert.equal(first.items[0].status,'unverified');assert.equal(p.submissions,1);
+  p.lookup=lookup;
+  assert.equal((await runOperation(r,p,opts)).status,'pending');assert.equal(p.submissions,1);
+  assert.equal((await runOperation(r,p,opts)).status,'verified');assert.equal(p.submissions,2);
+});
+test('partial results and duplicate matches cannot establish completion', async t=>{
+  const opts=await setup(t),r=fixture(),p=new FakePlatform();
+  p.lookup=async()=>({task_ids:['100'],complete:false});
+  assert.equal((await runOperation(r,p,opts)).items[0].status,'unverified');
+  p.lookup=async()=>({task_ids:['100','101'],complete:true});
+  assert.equal((await runOperation(r,p,opts)).items[0].status,'unverified');
+  assert.equal(p.submissions,1);
+});
+test('changed source metadata and duplicate item numbering do not bypass ledger', async t=>{
+  const opts=await setup(t),r=fixture(),p=new FakePlatform();
+  await runOperation(r,p,opts);
+  r.operation_id='other';r.origin.thread_id='new-thread';
+  await assert.rejects(runOperation(r,p,opts),/SOURCE_MESSAGE_ALREADY/);
+  r.items.push({...r.items[0],item_id:'again'});
+  assert.throws(()=>validateRequest(r),/DUPLICATE_ITEM/);
+});
+test('unconfirmed autosave never opens a form',async()=>{
+  const {EgoAdapter}=await import('../ego-adapter.mjs');
+  const a=new EgoAdapter({},{});await assert.rejects(a.prepare(fixture(),fixture().items[0]),/AUTOSAVE/);
+});
