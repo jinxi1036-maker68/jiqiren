@@ -140,10 +140,15 @@ export class EgoAdapter {
 export async function existingEgoAdapter(runtime, config) {
   const spaces=await runtime.listTaskSpaces();
   const entry=spaces.find(s=>s.id===config.space_id);
-  if(!entry || entry.ownership!=='agent') throw new Error('BROWSER_BUSY_OR_UNAVAILABLE_WAIT_DO_NOT_CREATE_SPACE');
-  const task=await runtime.taskSpace(config.space_id);
+  if(entry && entry.ownership!=='agent') throw new Error('BROWSER_BUSY_WAIT_DO_NOT_BYPASS');
+  // IDs can disappear after a browser restart. Reconnect only to an explicitly
+  // authorized replacement. Never open a new space, claim tabs or switch users.
+  const approved = entry ? [entry] : spaces.filter(s=>s.ownership==='agent' &&
+    config.approved_replacement_spaces?.includes(s.id));
+  if(approved.length!==1) throw new Error('BROWSER_BUSY_OR_UNAVAILABLE_WAIT_DO_NOT_CREATE_SPACE');
+  const task=await runtime.taskSpace(approved[0].id);
   const pages=await task.pages();
-  const page=pages.find(p=>p.label===config.page_label);
-  if(!page) throw new Error('MANAGED_PAGE_REQUIRED_DO_NOT_ADOPT_USER_PAGE');
-  return new EgoAdapter(page,config);
+  const managed=pages.filter(p=>p.label===config.page_label);
+  if(managed.length!==1) throw new Error('MANAGED_PAGE_REQUIRED_DO_NOT_ADOPT_USER_PAGE');
+  return new EgoAdapter(managed[0],config);
 }

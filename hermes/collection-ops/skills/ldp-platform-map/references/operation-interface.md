@@ -15,3 +15,8 @@
 `prepared` 是预检通过；`submitted/unverified` 尚未完成；只有独立详情核对后才是 `verified`。如果当前 UI 缺少必要的身份、日期、绑定字段，报告缺口，不能复制请求值伪装回读。页面占用、残留锁、并发修改及结果不明不自动绕过。
 
 旧 `ldp-task-form.mjs` 和 `ldp-task-batch.mjs` 只接受本接口并转交同一入口；不再有旧格式回退。普通只读查询仍可由 Hermes 用已有浏览器自主完成。
+
+## 故障恢复与复用
+
+安装后可直接运行 `node ~/.hermes/tools/company-collection-ops/prepare-run.mjs <请求绝对路径>`。命令保存不可变请求快照并生成本轮 invoke，在原有已授权、空闲的页面执行。原空间丢失时记录待办，不能抢占用户页面。账号、页面、自动保存或接收人员凭据不明确时只读。不得复制旧建单或删重脚本。
+用 `node ~/.hermes/tools/company-collection-ops/resume.mjs <operation_id>` 查看简短结果。末尾加 `reconcile` 生成仅对账入口，执行返回的 invoke。不要用新编号绕开同一来源。回读报错、记录冲突或分页不全均先停写，不自行删除。确认缺失后才可按原授权用 `execute` 补缺。新建、设备绑定与人员领取分开报告。

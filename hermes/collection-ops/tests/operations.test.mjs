@@ -163,3 +163,36 @@ test('unconfirmed autosave never opens a form',async()=>{
   const {EgoAdapter}=await import('../ego-adapter.mjs');
   const a=new EgoAdapter({},{});await assert.rejects(a.prepare(fixture(),fixture().items[0]),/AUTOSAVE/);
 });
+
+test('short resume recovers stored specs after original input changes',async t=>{
+  const {root}=await setup(t);
+  const codeDir=path.join(root,'tools/company-collection-ops'),stateDir=path.join(root,'state/collection-ops');
+  await fs.mkdir(codeDir,{recursive:true});
+  for (const name of ['operations','ego-adapter','form-fields','prepare-run','resume'])
+    await fs.copyFile(new URL('../'+name+'.mjs',import.meta.url),path.join(codeDir,name+'.mjs'));
+  await fs.writeFile(path.join(codeDir,'runtime.private.json'),'{}');
+  const request=fixture(),file=path.join(root,'input.json');
+  request.items[0].action='draft_sop';request.items[0].spec.sop.scope='draft_only';
+  await fs.writeFile(file,JSON.stringify(request));
+  const invoke=(script,...args)=>{
+    const v=spawnSync(process.execPath,[path.join(codeDir,script+'.mjs'),...args],{encoding:'utf8'});
+    assert.equal(v.status,0,v.stderr);return JSON.parse(v.stdout);
+  };
+  const cmd=invoke('prepare-run',file);
+  await fs.writeFile(file,'{}');
+  const receipt=spawnSync(process.execPath,['--input-type=module','-e',
+    'globalThis.taskSpace=null;globalThis.listTaskSpaces=null;await import('+JSON.stringify(cmd.entry)+')'],{encoding:'utf8'});
+  assert.equal(receipt.status,0,receipt.stderr);
+  const result=invoke('resume',request.operation_id);
+  assert.equal(result.items[0].status,'prepared');
+  assert.equal(result.business_date,request.business_date);
+  assert.ok((await fs.readdir(path.join(stateDir,'operations'))).length===1);
+});
+test('no adoption or creation if workspace was closed or is user-owned',async()=>{
+  const {existingEgoAdapter}=await import('../ego-adapter.mjs');
+  for(const ownership of ['user','agentDelegatedToUser','agent']){
+    const rt={listTaskSpaces:async()=>[{id:ownership==='agent'?2:1,ownership}],
+      taskSpace:()=>assert.fail('must not access another space')};
+    await assert.rejects(existingEgoAdapter(rt,{space_id:1}),/BUSY/);
+  }
+});

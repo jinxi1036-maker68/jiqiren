@@ -106,6 +106,21 @@ class TestRecovery(unittest.TestCase):
         api.call=lambda *a: {'data':dict(items=[],has_more=True,page_token='stuck')}
         self.assertEqual(api.find_today('owner',DAY,'ok'),([],False))
 
+    def test_forecast_short_date_and_conflict(self):
+        from feishu_send import same_text
+        full='产能预告（当天 2026/12/12）\n预估采集数据 12h'
+        short=full.replace('2026/','')
+        self.assertTrue(same_text(short,full,DAY))
+        self.assertFalse(same_text(short.replace('12h','1h'),full,DAY))
+        self.assertFalse(same_text(short,full,'2026-12-13'))
+        api=object.__new__(Feishu)
+        api.app_id='app'
+        api.call=lambda *a: {'data':dict(items=[dict(sender={'id':'app'},message_id='test',
+                body={'content':json.dumps(dict(text=short))})],has_more=False)}
+        self.assertEqual(api.find_today('owner',DAY,full),(['test'],True))
+        with self.assertRaises(ValueError):
+            api.find_today('owner',DAY,full+'x')
+
     def test_rate_limit(self):
         self.assertGreaterEqual(cron._delay(ApiError(429,'800'),1),800)
 

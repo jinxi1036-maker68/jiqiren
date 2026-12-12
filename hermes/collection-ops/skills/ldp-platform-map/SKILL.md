@@ -12,7 +12,7 @@ Hermes 理解目标、自主选择检索与处理方法。当前只服务凌矩�
 - 动作不要串义：只编写或只保存未来版本是 `draft_sop`；新任务填表预检是 `preview_create`（请求 action=create、mode=preview）；指定旧任务预检才是 `preview_edit`；提交结果不明是 `reconcile`；未知必填项是 `hold`。新任务不能因“预检”变成改单。
 - 用当前可靠的飞书来源身份与已有授权。核对后台账号、角色、项目全名及 ID、完整设备 SN 和当批人员映射；共享或换主记录来源、有效日期和明确例外。缺证据先读，不猜。
 - 复用现有工作空间和托管页。被用户或其他工作占用就等待；不换空间、换账号、建第二员工绕过。
-- 工具在 `~/.hermes/tools/company-collection-ops/`。版本化请求与结果格式见 [操作接口](references/operation-interface.md)。默认预检；不要复制每日脚本。
+- 工具在 `~/.hermes/tools/company-collection-ops/`。版本化请求与结果格式见 [操作接口](references/operation-interface.md)。默认预检。原空间不可用时保留待办。禁止用临时脚本建改、重提或删重。简查用 `node ~/.hermes/tools/company-collection-ops/resume.mjs <operation_id>`。
 - 新建/修改以操作台账去重、同账号串行。相同消息继续原 operation_id；明确新批次使用新的来源消息和操作编号。不要按“人＋设备”跳过不同任务。
 - 提交最多一次；断线、429、弹窗关闭或列表出现名字都不能当成完成。取得任务 ID，重新读详情核项目、设备、时长及 SOP 哈希。未核实保持待办；结果不明先对账，不重提。
 - 页面变化先观察；按标签和控件语义唯一定位，不能用固定字段序号。未知必填项、多个匹配或自动保存不明时停止写入，保留只读结果。

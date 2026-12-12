@@ -146,10 +146,28 @@ def deliver(home, kind, day, *, recovery=False, clock=time.time, client=Feishu):
 
 
 
+def late_forecast(home, execute=False):
+    """Explicit authorization for today's provided figures. Never runs from the recovery loop."""
+    day = datetime.now(CN).date().isoformat()
+    payload,targets=prepare(home,'forecast',day)
+    if payload['message_type']!='production-forecast' or not _enabled(home,'forecast'):
+        raise SystemExit('No valid authorized forecast for today')
+    root=home/'state/collection-ops'
+    result=send_text(Feishu(home),root,payload,targets,execute=execute)
+    if result['status']=='verified':
+        atomic_json(root/'cron'/(day+'-late-forecast.private.json'),result)
+    print(json.dumps({'status':result['status'],'kind':'late-forecast'}))
+    if execute and result['status']!='verified':
+        raise SystemExit(2)
+
+
 if __name__ == '__main__':
     parser = argparse.ArgumentParser()
     parser.add_argument('--home', type=Path, required=True)
-    parser.add_argument('--kind', choices=['reminder', 'forecast'], required=True)
+    parser.add_argument('--kind', choices=['reminder', 'forecast', 'late-forecast'], required=True)
     parser.add_argument('--execute', action='store_true')
     args = parser.parse_args()
-    run(args.home.resolve(), args.kind, execute=args.execute)
+    if args.kind=='late-forecast':
+        late_forecast(args.home.resolve(),execute=args.execute)
+    else:
+        run(args.home.resolve(), args.kind, execute=args.execute)

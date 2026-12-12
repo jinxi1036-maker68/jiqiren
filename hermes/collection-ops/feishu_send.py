@@ -14,6 +14,17 @@ import uuid
 CN = timezone(timedelta(hours=8))
 
 
+def same_text(actual, expected, day):
+    if actual == expected:
+        return True
+    date = datetime.strptime(day, '%Y-%m-%d')
+    header = f'产能预告（当天 {date:%Y/%m/%d}）'
+    if not expected.startswith(header+'\n'):
+        return False
+    return any(actual == f'产能预告（当天 {label}）' + expected[len(header):]
+               for label in (date.strftime('%m/%d'),f'{date.month}/{date.day}'))
+
+
 def env_values(file):
     result = {}
     for line in file.read_text(encoding='utf-8-sig').splitlines():
@@ -133,8 +144,13 @@ class Feishu:
                 except (ValueError, TypeError):
                     continue
                 if (item.get('sender', {}).get('id') == self.app_id and
-                        content.get('text') == text and not item.get('deleted')):
-                    matches.append(item['message_id'])
+                        not item.get('deleted')):
+                    actual = content.get('text')
+                    if same_text(actual,text,day):
+                        matches.append(item['message_id'])
+                    elif (text.startswith('产能预告（当天 ') and isinstance(actual,str)
+                          and actual.lstrip().startswith('产能预告')):
+                        raise ValueError('Different forecast already exists today; reconcile before any send')
             if data.get('has_more') is False:
                 return list(dict.fromkeys(matches)), True
             cursor = data.get('page_token')
@@ -216,7 +232,7 @@ def send_text(api, root, payload, allowed_targets, *, execute=False, query_only=
                 raise
         readback = api.call('GET', '/im/v1/messages/' + message_id)['data']['items']
         confirmed = [m for m in readback if m.get('message_id') == message_id and m.get('chat_id') == payload['target']
-                     and json.loads(m.get('body', {}).get('content', '{}')).get('text') == payload['text'] and not m.get('deleted')]
+                     and same_text(json.loads(m.get('body', {}).get('content', '{}')).get('text'), payload['text'],payload['business_date']) and not m.get('deleted')]
         state.update(status='verified' if len(confirmed) == 1 else 'unverified', message_id=message_id, content_hash=content_hash, identity=identity)
         atomic_json(file, state)
         return {'status': state['status'], 'message_id': message_id, 'state_path': str(file)}
