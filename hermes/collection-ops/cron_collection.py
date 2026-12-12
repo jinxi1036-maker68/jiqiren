@@ -6,7 +6,12 @@ from datetime import datetime
 import json
 from pathlib import Path
 
-from feishu_send import CN, Feishu, atomic_json, send_text
+import hashlib
+import time
+if __package__:
+    from .feishu_send import CN, Feishu, atomic_json, send_text, execution_lock, ApiError
+else:
+    from feishu_send import CN, Feishu, atomic_json, send_text, execution_lock, ApiError
 
 
 def reminder(day):
@@ -33,7 +38,9 @@ def forecast(data, day):
             f'投入人力 {data["people"]}人\n预估平均人效 {data["avg_eff"]}')
 
 
-def run(home, kind, *, execute=False, day=None):
+def prepare(home, kind, day):
+    if kind not in ('forecast','reminder'):
+        raise ValueError('Unknown schedule')
     day = day or datetime.now(CN).strftime('%Y-%m-%d')
     config = json.loads((home / 'tools/company-collection-ops/runtime.private.json').read_text(encoding='utf8'))
     root = home / 'state/collection-ops'
@@ -56,16 +63,87 @@ def run(home, kind, *, execute=False, day=None):
     payload = {'business_date': day, 'message_type': message_type, 'target': target,
                'target_kind': 'direct' if target == config['owner_dm'] else 'group',
                'content_version': 'template-v1', 'text': text, 'authorization_evidence': evidence}
-    receipt = send_text(Feishu(home), root, payload, config['message_target_kinds'], execute=execute)
-    if receipt['status'] not in ('prepared', 'verified'):
-        # Native cron records an error and alerts the original Owner target.
-        # Do not report success for an unknown group submission.
-        raise RuntimeError(f'Delivery {receipt["status"]}; reconcile local message ledger')
-    atomic_json(root / 'cron' / (day + '-' + kind + '.private.json'), receipt)
+    return payload, config['message_target_kinds']
+
+
+def run(home, kind, *, execute=False, day=None):
+    day = day or datetime.now(CN).date().isoformat()
     if not execute:
-        print(json.dumps({'status': 'prepared', 'kind': kind, 'external_writes': 0}, ensure_ascii=False))
-    # Successful live send prints nothing: native no_agent treats empty stdout
-    # as SILENT, avoiding a second gateway delivery of the same reminder.
+        payload, targets = prepare(home, kind, day)
+        send_text(None, home/'state/collection-ops', payload, targets)
+        print(json.dumps({'status':'prepared', 'kind':kind, 'external_writes':0}))
+        return
+    result = deliver(home, kind, day)
+    if result != 'verified':
+        raise SystemExit('采集提醒暂未核实，已记录待核对。请勿重复发送。')
+
+
+def _delay(error, attempts):
+    if isinstance(error, ApiError) and error.status == 429:
+        try:
+            return max(60, int(float(error.retry_after)) + 1)
+        except (TypeError, ValueError, OverflowError):
+            from email.utils import parsedate_to_datetime
+            try:
+                return max(60, int(parsedate_to_datetime(error.retry_after).timestamp() - time.time()) + 1)
+            except (ValueError, TypeError, OverflowError):
+                return 300
+    return min(900, 60 * 2 ** min(attempts - 1, 4))
+
+
+def _enabled(home, kind):
+    jobs = json.loads((home/'cron/jobs.json').read_text(encoding='utf-8-sig'))['jobs']
+    matched = [j for j in jobs if str(j.get('script','')).replace(chr(92),'/').split('/')[-1] == f'collection-{kind}.py']
+    return (len(matched) == 1 and matched[0].get('enabled') is True
+            and matched[0].get('no_agent') is True and matched[0].get('state') == 'scheduled')
+
+
+def deliver(home, kind, day, *, recovery=False, clock=time.time, client=Feishu):
+    """Retry only the same authorized, still applicable DM. Group recovery is query-only."""
+    root = home/'state/collection-ops'
+    filename = f'{day}-{kind}.private.json'
+    file = root/'outbox'/filename
+    receipt = root/'cron'/filename
+    with execution_lock(root/'locks'/('schedule-'+kind+'.lock')):
+        now = clock()
+        if day != datetime.fromtimestamp(now, CN).date().isoformat():
+            return 'expired'
+        item = json.loads(file.read_text(encoding='utf8')) if file.exists() else None
+        if recovery and not item:
+            return 'absent'
+        if item and (item['status'] != 'pending' or now < item['retry_at']):
+            return item['status']
+        payload, targets = prepare(home, kind, day)
+        fingerprint = hashlib.sha256(json.dumps([payload,targets],sort_keys=True).encode()).hexdigest()
+        if item:
+            if (item['fingerprint'] != fingerprint or not _enabled(home,kind)
+                    or now > item['expires_at'] or item['attempts'] >= 16):
+                item['status'] = 'review'
+                atomic_json(file,item)
+                return 'review'
+        else:
+            # No text, secrets or recipients in the retry ticket. Recover by re-deriving and comparing.
+            item = dict(status='pending', attempts=0, fingerprint=fingerprint,
+                        expires_at=now + (3600 if kind == 'reminder' else 4*3600))
+        item.update(attempts=item['attempts']+1, retry_at=now+180)
+        atomic_json(file,item)
+        try:
+            result = send_text(client(home),root,payload,targets,execute=True,
+                               query_only=(recovery or item['attempts']>1) and payload['target_kind']=='group')
+            if result['status'] == 'verified':
+                atomic_json(receipt,result)
+                item.update(status='verified', verified_at=clock())
+                item.pop('reason',None)
+            else:
+                item.update(reason='query_only',retry_at=max(result.get('retry_at',0),clock()+300))
+        except (ApiError,OSError,ValueError,KeyError,TypeError) as exc:
+            item.update(reason=type(exc).__name__,retry_at=clock()+_delay(exc,item['attempts']))
+            if not isinstance(exc,(ApiError,OSError)) or (isinstance(exc,ApiError)
+                    and exc.status not in ('outcome_unknown',429,500,502,503,504)):
+                item['status']='review'
+        atomic_json(file,item)
+        return item['status']
+
 
 
 if __name__ == '__main__':

@@ -83,7 +83,8 @@ class Feishu:
         if authenticated:
             headers['Authorization'] = 'Bearer ' + self.token
         data = json.dumps(body, ensure_ascii=False).encode('utf8') if body is not None else None
-        for attempt in range(3 if method == 'GET' else 1):
+        retryable = method == 'GET' or (not authenticated and route == '/auth/v3/tenant_access_token/internal')
+        for attempt in range(3 if retryable else 1):
             try:
                 with self.http.open(request.Request(url, data=data, headers=headers, method=method), timeout=20) as response:
                     payload = json.loads(response.read())
@@ -93,12 +94,12 @@ class Feishu:
             except error.HTTPError as exc:
                 if exc.code == 429:
                     raise ApiError(429, exc.headers.get('Retry-After', '300')) from None
-                if method == 'GET' and exc.code >= 500 and attempt < 2:
+                if retryable and exc.code >= 500 and attempt < 2:
                     time.sleep(2 ** attempt)
                     continue
                 raise ApiError(exc.code) from None
             except (error.URLError, TimeoutError, json.JSONDecodeError):
-                if method == 'GET' and attempt < 2:
+                if retryable and attempt < 2:
                     time.sleep(2 ** attempt)
                     continue
                 raise ApiError('outcome_unknown') from None
@@ -123,7 +124,8 @@ class Feishu:
                 'start_time': str(int(start.timestamp())), 'end_time': str(int((start + timedelta(days=1)).timestamp())),
                 'sort_type': 'ByCreateTimeDesc'}
         matches = []
-        for _ in range(3):
+        seen = set()
+        for _ in range(100):
             data = self.call('GET', '/im/v1/messages', args)['data']
             for item in data.get('items', []):
                 try:
@@ -133,13 +135,17 @@ class Feishu:
                 if (item.get('sender', {}).get('id') == self.app_id and
                         content.get('text') == text and not item.get('deleted')):
                     matches.append(item['message_id'])
-            if not data.get('has_more'):
-                return matches, True
-            args['page_token'] = data['page_token']
+            if data.get('has_more') is False:
+                return list(dict.fromkeys(matches)), True
+            cursor = data.get('page_token')
+            if not cursor or cursor in seen:
+                return matches, False
+            seen.add(cursor)
+            args['page_token'] = cursor
         return matches, False
 
 
-def send_text(api, root, payload, allowed_targets, *, execute=False):
+def send_text(api, root, payload, allowed_targets, *, execute=False, query_only=False):
     required = ('business_date', 'message_type', 'target', 'content_version', 'text', 'authorization_evidence')
     if any(not payload.get(key) for key in required):
         raise ValueError('Complete message key and existing authorization evidence required')
@@ -170,17 +176,19 @@ def send_text(api, root, payload, allowed_targets, *, execute=False):
         if target_kind == 'group' and not api.is_member(payload['target']):
             raise ValueError('Bot is not currently in target chat')
         matches, complete = api.find_today(payload['target'], payload['business_date'], payload['text'])
+        if not complete:
+            raise ValueError('Today query incomplete; no send')
         if len(matches) == 1:
             message_id = matches[0]
         elif matches:
             raise ValueError('More than one matching message; reconcile existing duplicates')
-        elif state.get('status') in ('submitted', 'unverified'):
+        elif query_only or state.get('status') in ('submitted', 'unverified'):
             # Even if the current list is complete, delayed indexing can hide a
             # successful POST. Reconcile only; do not automatically resubmit.
             return {'status': 'unverified', 'reason': 'unknown_submission_query_only'}
-        elif not complete:
-            raise ValueError('Today query incomplete; no send')
         else:
+            if isinstance(api, Feishu) and datetime.now(CN).date().isoformat() != payload['business_date']:
+                raise ValueError('Stale business date')
             state = {'status': 'submitted', 'content_hash': content_hash, 'identity': identity,
                      'submitted_at': datetime.now(timezone.utc).isoformat()}
             atomic_json(file, state)
