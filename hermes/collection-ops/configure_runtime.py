@@ -9,7 +9,7 @@ import sys
 from feishu_send import atomic_json
 
 
-def configure(home, engine, account_name, space_id, interpreter):
+def configure(home, engine, account_name, space_name, interpreter):
     sys.path.insert(0, str(engine))
     from ruamel.yaml import YAML
     yaml = YAML()
@@ -44,7 +44,7 @@ def configure(home, engine, account_name, space_id, interpreter):
     policy_text = json.dumps(policy)
     if owner_dm not in policy_text or target not in policy_text:
         raise RuntimeError('Existing target is outside current policy')
-    runtime = {'space_id': space_id, 'page_label':'p1', 'account_display_name':account_name,
+    runtime = {'space_name': space_name, 'reopen_closed_space':True, 'page_label':'p1', 'account_display_name':account_name,
                'account_id':'ldp:visible-name:' + account_name, 'identity_basis':'visible account name, no API user-id assertion',
                'autosave_verified':None, 'autosave_evidence':None,
                'write_adapter_status':'held_until_page_contract_and_no_autosave_verified',
@@ -52,7 +52,14 @@ def configure(home, engine, account_name, space_id, interpreter):
                'message_target_kinds':{owner_dm:'direct',target:'group'},
                'reminder_authorization':{'existing_job_id':reminder['id'],'scope':'same reminder to same Owner at same schedule'},
                'forecast_authorization':{'existing_job_id':forecast['id'],'scope':'same daily provided values to existing authorized group'}}
-    atomic_json(home / 'tools/company-collection-ops/runtime.private.json', runtime)
+    runtime_path = home / 'tools/company-collection-ops/runtime.private.json'
+    if runtime_path.is_file():
+        prior = json.loads(runtime_path.read_text(encoding='utf8'))
+        if all(prior.get(k) == runtime[k] for k in ('account_id', 'space_name', 'page_label')):
+            for key in ('autosave_verified', 'autosave_evidence', 'write_adapter_status', 'reopen_closed_space'):
+                if key in prior:
+                    runtime[key] = prior[key]
+    atomic_json(runtime_path, runtime)
     plugins = config.setdefault('plugins', {}).setdefault('enabled', [])
     if 'company_collection_learning' not in plugins:
         plugins.append('company_collection_learning')
@@ -90,7 +97,7 @@ def configure(home, engine, account_name, space_id, interpreter):
     result = {'learning_enabled':True, 'full_background_review_enabled':False, 'model_changed':False,
               'compression_changed':False,'converted_collection_jobs':[reminder['id'],forecast['id']],
               'other_jobs_unchanged':len(unchanged),'config_sha256':hashlib.sha256(config_file.read_bytes()).hexdigest(),
-              'business_write_adapter':'held; only read observation certified'}
+              'business_write_adapter':runtime['write_adapter_status']}
     atomic_json(home / 'state/collection-ops/configuration.private.json', result)
     print(json.dumps(result, ensure_ascii=False))
 
@@ -100,6 +107,6 @@ if __name__ == '__main__':
     for name in ('home','engine','interpreter'):
         parser.add_argument('--'+name,type=Path,required=True)
     parser.add_argument('--account-display-name',required=True)
-    parser.add_argument('--space-id',required=True,type=int)
+    parser.add_argument('--space-name',required=True)
     a=parser.parse_args()
-    configure(a.home.resolve(),a.engine.resolve(),a.account_display_name,a.space_id,a.interpreter.resolve())
+    configure(a.home.resolve(),a.engine.resolve(),a.account_display_name,a.space_name,a.interpreter.resolve())

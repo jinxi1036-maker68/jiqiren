@@ -1,3 +1,11 @@
+# 2026-12-14 update
+
+The [SN create report](../../knowledge/reports/2026-12-14_HERMES_CREATE.md)
+supersedes earlier holds for the observed single-device create flow. 28 Node
+and 20 Python tests passed. One authorized task was submitted once through
+the installed adapter, then re-read by ID. No App claim was observed. The
+existing-task edit flow remains unverified.
+
 # Validation and deployment — 2026-12-09
 
 ## Local package

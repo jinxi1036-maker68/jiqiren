@@ -5,7 +5,7 @@
 - `schema_version:1`, `operation_id`, `account_id`, `business_date`（显式 YYYY-MM-DD）, `mode`（默认 preview；execute 或 reconcile）。
 - `origin:{message_id,actor_id,chat_id}`，`authorization:{actor_id,actions,evidence}` 引用本条可靠消息与已有权限，不是新授权按钮。
 - `exclude_task_ids`；每条 `items[]` 有 `item_id`、`action:create|edit|draft_sop`、`spec`。修改另需 `target_task_id` 与 `expected_current`，防止覆盖团队刚做的修改。
-- `spec` 保存 `task_name,person:{id,name},project:{id,name},device:{id,label,binding_person_id,binding_evidence,valid_on,exception?},collection_hours,delivery_hours,open_annotation,sop:{version,text,sha256,scope}`。
+- `spec` 保存 `task_name,person:{id,name},project:{id,name},scene,device:{id,label,endpoint_sn?,binding_person_id,binding_evidence,valid_on,exception?},collection_hours,delivery_hours,open_annotation,sop:{version,text,sha256,scope}`。
 - `scope` 为 `draft_only`、`future_only` 或 `specified_tasks`。SOP 原文计算 SHA256，不能用摘要代替。时长与步骤数是不同字段。
 
 `node <工具目录>/prepare-run.mjs <请求绝对路径> <runtime.private.json绝对路径> <私有状态根目录>` 生成一次性的 Ego 导入入口。执行其 `invoke` 命令。输入只能用本轮来源，不沿用陈旧默认输入文件。
@@ -18,5 +18,12 @@
 
 ## 故障恢复与复用
 
-安装后可直接运行 `node ~/.hermes/tools/company-collection-ops/prepare-run.mjs <请求绝对路径>`。命令保存不可变请求快照并生成本轮 invoke，在原有已授权、空闲的页面执行。原空间丢失时记录待办，不能抢占用户页面。账号、页面、自动保存或接收人员凭据不明确时只读。不得复制旧建单或删重脚本。
-用 `node ~/.hermes/tools/company-collection-ops/resume.mjs <operation_id>` 查看简短结果。末尾加 `reconcile` 生成仅对账入口，执行返回的 invoke。不要用新编号绕开同一来源。回读报错、记录冲突或分页不全均先停写，不自行删除。确认缺失后才可按原授权用 `execute` 补缺。新建、设备绑定与人员领取分开报告。
+安装后可直接运行 `node ~/.hermes/tools/company-collection-ops/prepare-run.mjs <请求绝对路径>`。命令保存不可变请求快照并生成本轮 invoke，在原有已授权、空闲的页面执行。使用运行时配置中的受管空间名。原空间关闭后由统一入口同名恢复。占用、接管或未登录时保留待办。账号、页面、自动保存或接收人员凭据不明确时只读。不得复制旧建单或删重脚本。
+用 `node ~/.hermes/tools/company-collection-ops/resume.mjs <operation_id>` 查看简短结果。见 superseded_by 就用其值查新记录，不能重放旧稿。末尾加 `reconcile` 生成仅对账入口，执行返回的 invoke。不要用新编号绕开同一来源。回读报错、记录冲突或分页不全均先停写，不自行删除。确认缺失后才可按原授权用 `execute` 补缺。新建、设备绑定与人员领取分开报告。
+
+## 群内日常建单
+
+- 来源取最初下达“创建”的消息 ID。把后续修订、明确授权和人员设备证据合入同一业务请求。进度询问、转述、群成员资格都不能替代授权。用 `python <工具目录>/source_check.py <请求绝对路径>` 只读核对发送人。true 仅表明与 Owner 私聊的身份相符，仍看该条指令范围。false 或缺失时核实原始来源和已有授权，不凭昵称推断。
+- 新建前明确行业与场景，`spec.scene` 使用页面显示的“行业 / 场景”。`device.id` 用整串物理 SN，`endpoint_sn` 用当日绑定的完整端侧 SN，可由工具查得。相同 SN 的不同绑定不能按第一条派单。授权“再建一批”需要新的来源消息和 `batch_intent:"再建一批"`。
+- 指令明确要创建时，收到 prepared 后直接用 `node <工具目录>/resume.mjs <operation_id> execute` 再执行其 invoke。只要预检或草拟就停在 prepared。支持当前单设备新建，修改既有任务的并发检查仍需独立验证。
+- verified 表示建单及当时绑定已核实。assignment_type=sn 企业后台仅按设备下发，binding_person_id 来自设备绑定，无法证明某人独占。claim_status=unclaimed 需要采集员在 App 领取。历史台账不是当前实时领取状态。完成后另起一轮按同一受管空间名 finish，不关闭用户页面。

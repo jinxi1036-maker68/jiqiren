@@ -109,6 +109,17 @@ export function compareDetails(actual, spec, request) {
     delivery_hours: spec.delivery_hours, open_annotation: spec.open_annotation,
     sop_sha256: spec.sop.sha256,
   };
+  if(spec.scene) wanted.scene=spec.scene;
+  if(spec.device.endpoint_sn) wanted.endpoint_sn=spec.device.endpoint_sn;
+  if(actual?.assignment_type==='sn'){
+    wanted.binding_person_id=wanted.person_id;
+    delete wanted.person_id;
+    if(spec.device.endpoint_sn){
+      wanted.binding_endpoint_sn=spec.device.endpoint_sn;
+      delete wanted.endpoint_sn;
+    }
+    wanted.claim_status='unclaimed';
+  }
   for (const [k, v] of Object.entries(wanted)) checks[k] = actual?.[k] === v;
   return checks;
 }
@@ -147,6 +158,8 @@ export async function runOperation(input, adapter, { root, now = () => new Date(
     const actual = await read(() => adapter.read(String(taskId), request, item));
     record.evidence_path = await evidence(item.item_id, actual);
     record.task_id = String(taskId);
+    if(actual?.assignment_type) record.assignment_type=actual.assignment_type;
+    if(actual?.claim_status) record.claim_status=actual.claim_status;
     record.checks = compareDetails(actual, item.spec, request);
     record.checks.task_id = String(actual?.task_id) === String(taskId);
     if (item.action === 'edit') record.checks.target_id = String(item.target_task_id) === String(taskId);
@@ -173,6 +186,8 @@ export async function runOperation(input, adapter, { root, now = () => new Date(
       state = { schema_version: 1, operation_id: request.operation_id, fingerprint, request: identityPayload(request), items: {} };
       await save();
     }
+    if(state.superseded_by) return {status:'superseded',operation_id:request.operation_id,superseded_by:state.superseded_by};
+    delete state.last_error;
     if (state.retry_at && Date.parse(state.retry_at) > +now()) return { status: 'waiting', retry_at: state.retry_at, operation_id: request.operation_id };
     delete state.retry_at;
     const stopAfterUnknown = rec => rec?.status === 'unverified' || rec?.status === 'submitted';
@@ -262,7 +277,7 @@ export async function runOperation(input, adapter, { root, now = () => new Date(
     return { operation_id: request.operation_id, status: request.items.every(i => state.items[i.item_id]?.status === 'verified') ? 'verified' :
         request.items.every(i => ['verified','prepared'].includes(state.items[i.item_id]?.status)) &&
         request.items.every(i => !state.items[i.item_id]?.error) ? 'prepared' : 'pending',
-      items: Object.entries(state.items).map(([item_id, { status, task_id, checks, error, evidence_path }]) => ({ item_id, status, task_id, checks, error, evidence_path })),
+      items: Object.entries(state.items).map(([item_id, { status, task_id, assignment_type, claim_status, checks, error, evidence_path }]) => ({ item_id, status, task_id, assignment_type, claim_status, checks, error, evidence_path })),
       retry_at: state.retry_at, state_path: file };
   } catch (error) {
     if (state) { state.last_error = error.message; await save(); }

@@ -31,7 +31,8 @@ import {existingEgoAdapter} from ${JSON.stringify(adapter)};
 const request=JSON.parse(await readFile(${JSON.stringify(stored)},'utf8'));
 const config=JSON.parse(await readFile(${JSON.stringify(configFile)},'utf8'));
 if(sha256(canonical(validateRequest(request)))!==${JSON.stringify(fingerprint)}) throw new Error('REQUEST_CHANGED_AFTER_PREPARATION');
-const runtime={taskSpace,listTaskSpaces};
+const runtime={listTaskSpaces,useTaskSpace:typeof useTaskSpace==='function'?useTaskSpace:null,
+ createTaskSpace:typeof createTaskSpace==='function'?createTaskSpace:null};
 let live;
 const adapter=new Proxy({}, {get:(_,key)=>async (...args)=>{
  live??=await existingEgoAdapter(runtime,config);
@@ -39,7 +40,7 @@ const adapter=new Proxy({}, {get:(_,key)=>async (...args)=>{
 }});
 const result=await runOperation(request,adapter,{root:${JSON.stringify(privateRoot)}});
 console.log(JSON.stringify(result));
-if(result.status!=='verified' && !(result.status==='prepared' && (request.mode!=='execute'||request.items.every(i=>i.action==='draft_sop'))))
+if(result.status!=='superseded' && result.status!=='verified' && !(result.status==='prepared' && (request.mode!=='execute'||request.items.every(i=>i.action==='draft_sop'))))
   throw new Error('NOT_VERIFIED_CHECK_LEDGER_DO_NOT_RESUBMIT');
 `,{encoding:'utf8',flag:'wx'});
 console.log(JSON.stringify({operation_id:request.operation_id,mode:request.mode,entry:pathToFileURL(entry).href,

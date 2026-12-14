@@ -74,8 +74,17 @@ Private before/after samples and file hashes live under the formal home's
 The [versioned request interface](skills/ldp-platform-map/references/operation-interface.md)
 describes the private request and one-shot Ego entry. [Validation](VALIDATION.md)
 distinguishes deployed components from synthetic and pending real acceptance.
-The automatic task adapter is held until the current page's no-autosave and
-independent detail/recipient contract is established; no preview is a real task.
+The managed create flow was validated on 2026-12-14 using a single authorized
+non-pi SN task. It distinguishes device dispatch, current binding and App
+claim. The edit dialog may show the first label for a shared SN. The actual
+assignment is checked against the response to the visible task-ID query.
+See [scope and rollback](../../knowledge/reports/2026-12-14_HERMES_CREATE.md).
+
+Use `--space-name` when provisioning. A new configuration starts on hold until
+the operator verifies the current form and no-autosave behavior. Reconfiguration
+of the same account, page and name retains the observed contract. The read-only
+`source_check.py` helper compares sender-scoped Feishu sessions with the known
+Owner DM. A sender match does not authorize additional actions.
 
 ## Recovery point
 

@@ -17,6 +17,9 @@ export function resolveFields(rows) {
     if (candidates.length !== 1) throw new Error(`FIELD_NOT_UNIQUE:${key}:${candidates.length}`);
     result[key] = candidates[0].key;
   }
+  const scene=rows.filter(r=>/^采集场景\*?$/.test(r.label.replace(/\s/g,'')));
+  if(scene.length>1) throw new Error('SCENE_NOT_UNIQUE');
+  if(scene.length) result.scene=scene[0].key;
   const known = new Set(Object.values(result));
   for (const row of rows) if (row.required && row.editable && !known.has(row.key)) throw new Error(`NEW_REQUIRED_FIELD:${row.label}`);
   return result;
@@ -27,11 +30,11 @@ export async function observeForm(page) {
     const visible = e => !!e && e.getBoundingClientRect().width > 0 && getComputedStyle(e).visibility !== 'hidden';
     const dialogs = [...document.querySelectorAll('.ant-modal')].filter(visible);
     if (dialogs.length !== 1) throw new Error('FORM_NOT_UNIQUE');
-    const rows = [...dialogs[0].querySelectorAll('.form-row,.ant-form-item')];
+    const rows = [...dialogs[0].querySelectorAll('.form-row:has(> .form-label),.ant-form-item,.assignment-field,.tag-field')];
     return rows.map((r, index) => {
-      const label = r.querySelector('label,.form-label,.ant-form-item-label')?.innerText.trim() ?? '';
+      const label = r.querySelector(':scope > .form-label,:scope > .ant-form-item-label,:scope > span:first-child')?.innerText.trim() ?? '';
       return { key: `row-${index}`, label, text: r.innerText,
-        required: label.includes('*') || !!r.querySelector('[required],[aria-required=true],.ant-form-item-required'),
+        required: r.className.includes('--required') || label.includes('*') || !!r.querySelector('[required],[aria-required=true],.ant-form-item-required'),
         editable: !!r.querySelector('input,textarea,[role=switch]'),
         // index is only an observation handle for this render, never a field
         // definition. We re-discover and mark the matching semantic row below.
@@ -47,10 +50,10 @@ export async function bindForm(page) {
     const visible = e => e.getBoundingClientRect().width > 0 && getComputedStyle(e).visibility !== 'hidden';
     const dialog = [...document.querySelectorAll('.ant-modal')].filter(visible)[0];
     for (const old of document.querySelectorAll('[data-collection-field]')) old.removeAttribute('data-collection-field');
-    const current = [...dialog.querySelectorAll('.form-row,.ant-form-item')];
+    const current = [...dialog.querySelectorAll('.form-row:has(> .form-label),.ant-form-item,.assignment-field,.tag-field')];
     for (const [name, key] of Object.entries(fields)) {
       const observed = rows.find(r => r.key === key);
-      const matches = current.filter(r => (r.querySelector('label,.form-label,.ant-form-item-label')?.innerText.trim() ?? '') === observed.label && r.innerText === observed.text);
+      const matches = current.filter(r => (r.querySelector(':scope > .form-label,:scope > .ant-form-item-label,:scope > span:first-child')?.innerText.trim() ?? '') === observed.label && r.innerText === observed.text);
       if (matches.length !== 1) throw new Error('FORM_CHANGED_DURING_DISCOVERY');
       matches[0].setAttribute('data-collection-field', name);
     }
@@ -63,8 +66,10 @@ export async function readBoundForm(page) {
     const row = key => document.querySelector(`[data-collection-field="${key}"]`);
     const value = key => row(key)?.querySelector('input,textarea')?.value ?? '';
     const selection = key => row(key)?.querySelector('.ant-select-selection-item')?.innerText?.trim() ?? '';
-    return { task_name: value('task_name'), project_name: selection('project'), device_label: selection('device'),
+    const toggle=row('open_annotation')?.querySelector('[role=switch]')?.getAttribute('aria-checked');
+    if(!['true','false'].includes(toggle))throw Error('MISSING_ANNOTATION_CONTROL');
+    return { task_name: value('task_name'), project_name: selection('project'), device_label: selection('device'), scene: selection('scene'),
       collection_hours: Number(value('collection_hours')), delivery_hours: Number(value('delivery_hours')),
-      sop: value('sop'), open_annotation: row('open_annotation')?.querySelector('[role=switch]')?.getAttribute('aria-checked') === 'true' };
+      sop: value('sop'), open_annotation: toggle === 'true' };
   });
 }

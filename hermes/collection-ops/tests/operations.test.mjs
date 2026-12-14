@@ -168,7 +168,7 @@ test('short resume recovers stored specs after original input changes',async t=>
   const {root}=await setup(t);
   const codeDir=path.join(root,'tools/company-collection-ops'),stateDir=path.join(root,'state/collection-ops');
   await fs.mkdir(codeDir,{recursive:true});
-  for (const name of ['operations','ego-adapter','form-fields','prepare-run','resume'])
+  for (const name of ['operations','ego-adapter','live-create','form-fields','prepare-run','resume'])
     await fs.copyFile(new URL('../'+name+'.mjs',import.meta.url),path.join(codeDir,name+'.mjs'));
   await fs.writeFile(path.join(codeDir,'runtime.private.json'),'{}');
   const request=fixture(),file=path.join(root,'input.json');
@@ -195,4 +195,69 @@ test('no adoption or creation if workspace was closed or is user-owned',async()=
       taskSpace:()=>assert.fail('must not access another space')};
     await assert.rejects(existingEgoAdapter(rt,{space_id:1}),/BUSY/);
   }
+});
+
+import {resolveDevice,resolveChoice,candidates,verifyDispatch} from '../live-create.mjs';
+import {compareDetails} from '../operations.mjs';
+import {existingEgoAdapter} from '../ego-adapter.mjs';
+
+test('reuse a named agent page even after the numeric id changes',async()=>{
+  const page={};
+  const task={name:'managed',ownership:'agent',tabs:async()=>[{label:'p1',openedBy:'agent'}],page:()=>page};
+  const rt={listTaskSpaces:async()=>[{id:9,name:task.name,ownership:task.ownership}],
+    useTaskSpace:async name=>{assert.equal(name,task.name);return task;},createTaskSpace:()=>assert.fail()};
+  const config={space_id:1,space_name:'managed',page_label:'p1',reopen_closed_space:true};
+  assert.equal((await existingEgoAdapter(rt,config)).page,page);
+  task.tabs=async()=>[{label:'p1',openedBy:'unknown'}];
+  await assert.rejects(existingEgoAdapter(rt,config),/DO_NOT_ADOPT/);
+  task.ownership='agentDelegatedToUser';
+  await assert.rejects(existingEgoAdapter(rt,config),/BUSY/);
+});
+test('closed managed space can be restored under the same approved name',async()=>{
+  const page={goto:async url=>assert.match(url,/data-collection$/),waitForSelector:async()=>{}};
+  const rt={listTaskSpaces:async()=>[],createTaskSpace:async name=>({name,ownership:'agent',
+    tabs:async()=>[{label:'p1',openedBy:'agent'}],page:()=>page})};
+  const config={space_name:'managed',page_label:'p1'};
+  await assert.rejects(existingEgoAdapter(rt,config),/BUSY/);
+  assert.equal((await existingEgoAdapter(rt,{...config,reopen_closed_space:true})).page,page);
+});
+test('shared physical SN needs a unique matching collector and endpoint',()=>{
+  const s=fixture().items[0].spec;
+  const row={'设备 ID':s.device.id+'\nE-X','采集员':s.person.name+'\n0000'};
+  const wrong={'设备 ID':s.device.id+'\nE-Y','采集员':'其他\n1111'};
+  assert.equal(resolveDevice([wrong,row],s,'0000'),'E-X');
+  assert.throws(()=>resolveDevice([row,row],s,'0000'),/NOT_UNIQUE/);
+  const option='('+s.person.name+'@test)'+s.device.id+'(E-X)';
+  assert.equal(resolveChoice([option.replace('E-X','E-Y'),option],s.person.name,s.device.id,'E-X'),option);
+  s.device.endpoint_sn='E-Z';
+  assert.throws(()=>resolveDevice([row],s,'0000'),/BINDING_CHANGED/);
+});
+test('matching by name, full SN and creation date excludes yesterday and other tasks',()=>{
+  const r=fixture(),s=r.items[0].spec;
+  const row={'任务ID':'101','时间':'创建\n2026.12.09 09:00','任务名称':s.task_name+'\n所属项目：x','采集设备':s.device.id};
+  assert.deepEqual(candidates([row,{...row,'时间':'创建\n2026.12.08'},{...row,'采集设备':s.device.id+'B'},
+    {...row,'任务名称':'其他'}],s,r.business_date),['101']);
+});
+test('non-pi dispatch is distinct from binding and claim',()=>{
+  const r=fixture(),s=r.items[0].spec;
+  s.scene='模拟类 / 合成场景';s.device.endpoint_sn='E-X';
+  const ids=[s.device.id],bound={person_id:s.person.id,endpoint:'E-X'};
+  const row={taskId:'101',name:s.task_name,projectId:s.project.id,projectName:s.project.name,
+    assignmentMode:'standard',assignmentType:'device',collectorAccountIds:[],deviceIds:ids,deviceDisplayIds:ids,deviceEdgeIds:ids,claim:null};
+  const dispatch=verifyDispatch(row,'101',s,bound);
+  assert.equal(dispatch.claim_status,'unclaimed');assert.equal(dispatch.person_id,undefined);
+  const actual={...normalized(r,r.items[0],'101'),person_id:null,scene:s.scene,...dispatch};
+  assert.ok(Object.values(compareDetails(actual,s,r)).every(Boolean));
+  assert.equal(compareDetails({...actual,binding_endpoint_sn:'wrong'},s,r).binding_endpoint_sn,false);
+  for(const change of [{deviceIds:['wrong']},{deviceEdgeIds:[]},{collectorAccountIds:['other']},{claim:{}},{taskId:'102'}])
+    assert.throws(()=>verifyDispatch({...row,...change},'101',s,bound));
+});
+test('superseded zero-write preview cannot run even from an old generated file',async t=>{
+  const opts=await setup(t),r=fixture(),p=new FakePlatform();
+  await runOperation({...r,mode:'preview'},p,opts);
+  const file=path.join(opts.root,'operations',r.operation_id+'.private.json');
+  const saved=JSON.parse(await fs.readFile(file,'utf8'));
+  await fs.writeFile(file,JSON.stringify({...saved,superseded_by:'replacement'}));
+  assert.equal((await runOperation(r,p,opts)).superseded_by,'replacement');
+  assert.equal(p.submissions,0);
 });
