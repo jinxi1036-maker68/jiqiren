@@ -23,8 +23,19 @@ def check(home, origin):
         key, kind, raw, uid = rows[0]
         meta = json.loads(raw)
         alt = meta.get('user_id_alt')
-        if not uid or not alt or meta.get('user_id') != uid or meta.get('chat_id') != chat or actor not in (uid, alt):
+        if not uid or not alt or meta.get('user_id') != uid or meta.get('chat_id') != chat:
             return False
+        if actor not in (uid, alt):
+            # Feishu returns an app open_id for message history. The native
+            # session stores the tenant user_id and the union_id instead.
+            policy = home / 'tools/company-feishu-crosschat/policy.json'
+            if not policy.is_file():
+                return False
+            identity = json.loads(policy.read_text(encoding='utf-8-sig'))
+            if not (actor.startswith('ou_') and actor == identity.get('owner_open_id')
+                    and owner == identity.get('owner_dm_chat_id')
+                    and uid == identity.get('owner_user_id') and alt == identity.get('owner_union_id')):
+                return False
         # Shared group sessions can carry the first speaker's origin.
         if kind == 'group':
             if not key.endswith(':feishu:group:' + chat + ':' + alt):

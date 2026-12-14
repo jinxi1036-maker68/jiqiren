@@ -1,7 +1,7 @@
 ---
 name: ldp-platform-map
 description: 灵生采集后台的只读查询、任务预检、建单改单、回读和故障恢复。按当前页面识别字段，保存 operation_id，提交一次后独立核实。
-version: 2.1.0
+version: 2.1.1
 ---
 
 # 灵生采集后台
@@ -10,7 +10,7 @@ Hermes 理解目标、自主选择检索与处理方法。当前只服务凌矩�
 
 - 先分清本条要求是编写 SOP、预检、新建、修改指定旧任务还是对账。“只用于以后新建”和排除 ID 写入请求；正式 SOP、人员安排和权限不得自改。
 - 动作不要串义：只编写或只保存未来版本是 `draft_sop`；新任务填表预检是 `preview_create`（请求 action=create、mode=preview）；指定旧任务预检才是 `preview_edit`；提交结果不明是 `reconcile`；未知必填项是 `hold`。新任务不能因“预检”变成改单。
-- 群内明确指令也可来自 Owner。用原始建单消息及 `source_check.py` 核实，不能按群名、昵称或后来的催问判断。托管班等地点作为凌矩采集场景时按采集任务办理，不涉及恢复旧业务。已有明确建单指令且规格齐备，预检通过后直接执行，缺业务事实才问。
+- 群内明确指令也可来自 Owner。用原始建单消息及 `source_check.py` 核实，不能按群名、昵称或后来的催问判断。托管班等地点作为凌矩采集场景时按采集任务办理，不涉及恢复旧业务。本人在群内直接下达日常建单指令就已授权本单。历史消息的 open_id 与会话的 user_id、union_id 形式不同，交给工具核实，不靠前缀推断。规格齐备后 prepared 直接接 resume.mjs <operation_id> execute 并执行返回的 invoke，回查后报 ID，不追加口令或二次审批。
 - 用当前可靠的飞书来源身份与已有授权。核对后台账号、角色、项目全名及 ID、完整设备 SN 和当批人员映射；共享或换主记录来源、有效日期和明确例外。缺证据先读，不猜。
 - 统一入口按受管空间名复用，原空间已关闭时由入口同名恢复，旧数字编号失效不需请示。被用户或其他工作占用就等待；不换空间、换账号、建第二员工绕过。
 - 工具在 `~/.hermes/tools/company-collection-ops/`。版本化请求与结果格式见 [操作接口](references/operation-interface.md)。默认预检。看见 superseded_by 先查指向的新台账。禁止用临时脚本建改、重提或删重。简查用 `node ~/.hermes/tools/company-collection-ops/resume.mjs <operation_id>`。

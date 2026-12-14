@@ -1,3 +1,14 @@
+# 2026-12-14 sender identity follow-up
+
+Verified an original group message against the configured Owner open ID,
+tenant ID, union ID and known DM. A different sender did not match. A
+second explicitly requested create completed once with 14 readback
+checks. The App claim remained pending. The live turn hint was tested
+in the engine session context with the Owner, another actor and a mixed
+turn. No synthetic messages were sent. End-to-end autonomous handling
+of a new inbound message remains to be observed. 28 Node and 22 Python
+tests passed.
+
 # 2026-12-14 update
 
 The [SN create report](../../knowledge/reports/2026-12-14_HERMES_CREATE.md)
