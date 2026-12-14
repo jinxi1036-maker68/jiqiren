@@ -1,3 +1,32 @@
+# 2026-12-14 collection speed and precision
+
+Two earlier Feishu creates took 259 s and 274 s across 12 and 13 tool
+results. An acknowledgement with no write needed took 335 s and 24
+tool results. These are elapsed user-to-reply observations, not latency
+estimates for the new endpoint. Provider throttling can dominate elapsed
+time. No model or provider change was made.
+
+- 35 Node and 23 Python tests passed. Native plugin discovery and the
+  Feishu event path were tested with no model call. A simulated group
+  member retrieved an existing task receipt locally in 0.37 s including
+  first-turn plugin work. Three standalone local lookups took 104–143 ms.
+- Real drawer preview through the new tool core took 8.9 s for 12 field
+  checks and confirmed discard. A separate same-name search found zero
+  new rows. A real existing record independently matched the saved SOP,
+  device serial and claiming account in 6.5 s. These are partial timings,
+  not full Feishu turn timings. No production create or edit was submitted.
+- Existing manually completed work was marked cancelled. SOP edit writes
+  stay disabled until an applicable, authorized unclaimed task can be tested.
+  An explicitly cancelled operation must never be resumed for validation.
+- A late input had been dated one day early. Receipt type identified a
+  missing-figures reminder. Corrected local filing without sending or
+  changing schedules. The turn hint now includes current China time.
+
+Rollback after the gateway is idle uses the matched tool, skill and plugin
+backup. Remove newly installed quick modules from the active load paths,
+restore matching private settings, retain cancellations, receipts and corrected
+business files, then reload through the existing watchdog.
+
 # 2026-12-14 group assignment update
 
 The latest delegation covers routine collection work from all human members

@@ -1,11 +1,11 @@
 import {bindForm,readBoundForm} from './form-fields.mjs';
-import {sha256,compareDetails} from './operations.mjs';
+import {sha256,compareDetails,canonical} from './operations.mjs';
 
 const site='https://ldp.lingrobotics.com';
 const check=(ok,why)=>{if(!ok) throw new Error(why);};
 const one=(values,why)=>{check(values.length===1,why);return values[0];};
 const dayCN=()=>new Intl.DateTimeFormat('sv-SE',{timeZone:'Asia/Shanghai'}).format(new Date());
-const field=(k,sub)=>'.ant-modal [data-collection-field="'+k+'"] '+sub;
+const field=(k,sub)=>':is(.ant-modal,.ant-drawer-open .ant-drawer-content) [data-collection-field="'+k+'"] '+sub;
 const compact=v=>v.replace(/\s+/g,'');
 const unbox=(row,key)=>{check(row?.[key]!==undefined,'MISSING_COLUMN:'+key);return row[key].trim();};
 const digits=v=>v.replace(/\D/g,'');
@@ -38,9 +38,11 @@ export function verifyDispatch(record,id,s,bound){
   for(const key of ['deviceIds','deviceDisplayIds','deviceEdgeIds'])
     check(Array.isArray(record[key])&&record[key].length===1&&record[key][0]===s.device.id,'DISPATCH_SN_CONFLICT');
   check(String(record.projectId)===String(s.project.id)&&record.projectName===s.project.name,'DISPATCH_PROJECT_CONFLICT');
-  check(record.claim===null,'CLAIM_PRESENT_OR_UNKNOWN_REVIEW');
+  const claim=record.claim;
+  check(claim===null || (claim?.claimId && claim.claimedAt &&
+    String(claim.userId)===String(bound.person_id) && claim.deviceSn===s.device.id),'CLAIM_PRESENT_OR_UNKNOWN_REVIEW');
   return {assignment_type:'sn',device_id:record.deviceIds[0],project_id:String(record.projectId),
-    binding_person_id:bound.person_id,binding_endpoint_sn:bound.endpoint,claim_status:'unclaimed'};
+    binding_person_id:bound.person_id,binding_endpoint_sn:bound.endpoint,claim_status:claim?'claimed_by_target':'unclaimed'};
 }
 
 // Read only the response to the visible task-ID search on this managed page.
@@ -124,17 +126,29 @@ export class LiveCreate {
     return view.rows;
   }
   async binding(s){
+    const cached=this.justResolved;
+    this.justResolved=null;
+    let subject;
+    if(cached&&cached.id===s.person.id&&cached.name===s.person.name&&cached.sn===s.device.id&&cached.endpoint===s.device.endpoint_sn){
+      // Just fetched on this page under the same account lock. Consume once.
+      subject={person_id:cached.id,endpoint:cached.endpoint};
+    }else{
+      subject=await this.resolveSubject(s);
+    }
+    const projects=await this.table('/collection-projects');
+    const project=one(projects.filter(v=>unbox(v,'项目名称').split('\n')[0]===s.project.name&&
+      unbox(v,'项目状态')==='进行中'),'PROJECT_NOT_UNIQUE');
+    check(unbox(project,'项目ID')===String(s.project.id),'PROJECT_ID_MISMATCH');
+    this.bound={...subject,project_id:unbox(project,'项目ID')};
+  }
+  async resolveSubject(s){
     const users=await this.table('/users','请输入姓名',s.person.name);
     const u=one(users.filter(r=>unbox(r,'ID')===String(s.person.id)&&unbox(r,'姓名')===s.person.name&&
       unbox(r,'角色').includes('采集员')&&unbox(r,'状态')==='启用'),'PERSON_NOT_UNIQUE_OR_DISABLED');
     const phone=digits(unbox(u,'手机号'));check(phone.length===11,'MISSING_ACCOUNT_MATCH');
     const devices=await this.table('/device-management','设备 ID / 端侧 SN',s.device.id);
     const endpoint=resolveDevice(devices,s,phone);
-    const projects=await this.table('/collection-projects');
-    const project=one(projects.filter(v=>unbox(v,'项目名称').split('\n')[0]===s.project.name&&
-      unbox(v,'项目状态')==='进行中'),'PROJECT_NOT_UNIQUE');
-    check(unbox(project,'项目ID')===String(s.project.id),'PROJECT_ID_MISMATCH');
-    this.bound={person_id:unbox(u,'ID'),project_id:unbox(project,'项目ID'),endpoint};
+    return {person_id:unbox(u,'ID'),endpoint};
   }
   async search(s,day){
     const rows=await this.table('/data-collection','请输入任务名称或ID',s.task_name);
@@ -166,7 +180,7 @@ export class LiveCreate {
       if(nodes.length!==1)throw Error('VENUE_NOT_UNIQUE');
       nodes[0].click();
     },parts[1]);
-    await p.waitForFunction(v=>document.querySelector('.ant-modal .tag-field--required .ant-select-selection-item')?.innerText.replace(/\s/g,'')===v,compact(scene),{timeout:5000});
+    await p.waitForFunction(v=>document.querySelector(':is(.ant-modal,.ant-drawer-open .ant-drawer-content) .tag-field--required .ant-select-selection-item')?.innerText.replace(/\s/g,'')===v,compact(scene),{timeout:5000});
   }
   normalize(form,day,s){
     const label=form.device_label;
@@ -176,7 +190,46 @@ export class LiveCreate {
       scene:form.scene,collection_hours:form.collection_hours,delivery_hours:form.delivery_hours,
       open_annotation:form.open_annotation,sop_sha256:sha256(form.sop),business_date:day,claim_status:'not_verified'};
   }
+  async prepareEdit(request,item){
+    const p=this.page, s=item.spec;
+    check(this.config.autosave_verified===false&&this.config.autosave_evidence,'AUTOSAVE_NOT_ESTABLISHED_READ_ONLY');
+    check(this.ownsDialog&&this.before&&this.before.task_id===String(item.target_task_id),'EDIT_RELOAD_REQUIRED');
+    check(request.mode!=='execute'||this.config.sop_edit_verified===true,'SOP_EDIT_PREVIEW_ONLY');
+    check(request.business_date===dayCN()&&this.before.business_date===request.business_date,'EDIT_SAME_DAY_ONLY');
+    check(this.before.claim_status==='unclaimed','ALREADY_CLAIMED_REVIEW_BEFORE_EDIT');
+    check(item.expected_current.sop_sha256===this.before.sop_sha256&&this.before.assignment_type==='sn','ORIGINAL_SOP_REQUIRED');
+    const checks=compareDetails(this.before,s,request);
+    delete checks.sop_sha256;
+    check(Object.values(checks).every(Boolean),'ONLY_SOP_MAY_CHANGE');
+    check(!this.config.edit_disabled,'EDIT_DISABLED');
+    check(s.sop.text.trim()!==this.before.observed.sop.trim(),'ALREADY_MATCHES_DO_NOT_SUBMIT');
+    this.since=await p.evaluate(()=>performance.now());
+    await p.fill(field('sop','textarea'),s.sop.text);
+    await p.press(field('sop','textarea'),'Tab');
+    await bindForm(p);
+    const form=await readBoundForm(p);
+    const details=this.editDetails(form);
+    return {autosave:false,details,observed:form,existing_task_ids:[this.before.task_id]};
+  }
+  editDetails(form){
+    const {sop,...rest}=form;
+    const {sop:old,...original}=this.before.observed;
+    check(JSON.stringify(rest)===JSON.stringify(original),'OTHER_FIELDS_CHANGED');
+    return {...this.before,sop_sha256:sha256(sop),observed:form};
+  }
+  async concurrentRead(id,request,item){
+    // Keep the editable draft in its own tab while reading the latest saved version.
+    const p=await this.task.newPage();
+    try{
+      const other=new LiveCreate(p,this.config);
+      other.bound=this.bound;
+      const current=await other.read(id,request,item,'concurrency');
+      check(other.snapshot===this.snapshot,'CONCURRENT_CHANGE_RECONFIRM');
+      return current;
+    }finally{await p.close();}
+  }
   async prepare(request,item){
+    if(item.action==='edit')return this.prepareEdit(request,item);
     const s=item.spec,p=this.page;
     check(item.action==='create','EDIT_REQUIRES_SEPARATE_VERIFICATION');
     check(this.config.autosave_verified===false && this.config.autosave_evidence,'AUTOSAVE_NOT_ESTABLISHED_READ_ONLY');
@@ -187,8 +240,8 @@ export class LiveCreate {
     const baseline=await this.search(s,request.business_date);
     check(!baseline.length||(request.batch_intent==='再建一批'&&request.authorization?.evidence),'SAME_DAY_MATCH_RECONCILE_FIRST');
     await p.click('text="新建任务"',{label:'打开单条任务表单'});
-    await p.waitForSelector('.ant-modal',{state:'visible'});this.ownsDialog=true;
-    check(await p.evaluate(()=>document.querySelector('.ant-modal-title')?.innerText.trim()==='新建任务'),'NOT_CREATE_DIALOG');
+    await p.waitForSelector(':is(.ant-modal,.ant-drawer-open .ant-drawer-content)',{state:'visible'});this.ownsDialog=true;
+    check(await p.evaluate(()=>document.querySelector('.ant-modal-title,.ant-drawer-open .ant-drawer-title')?.innerText.trim()==='新建任务'),'NOT_CREATE_DIALOG');
     this.since=await p.evaluate(()=>performance.now());
     await bindForm(p);
     await p.fill(field('task_name','input'),s.task_name);
@@ -220,57 +273,78 @@ export class LiveCreate {
   }
   async discard(){
     if(!this.ownsDialog)return;
-    await this.page.click('.ant-modal button[aria-label="Close"]',{label:'关闭表单不提交'});
-    await this.page.waitForSelector('.ant-modal',{state:'hidden'});this.ownsDialog=false;
+    await this.page.click(':is(.ant-modal,.ant-drawer-open .ant-drawer-content) button[aria-label="Close"]',{label:'关闭表单不提交'});
+    await this.page.waitForFunction(()=>!document.querySelector('.ant-drawer-open,.ant-modal')||
+      [...document.querySelectorAll('.ant-modal')].some(e=>e.innerText.includes('放弃未保存的修改？')),null,{timeout:6000});
+    const discard=await this.page.evaluate(()=>{
+      const dialog=[...document.querySelectorAll('.ant-modal')].filter(e=>e.offsetWidth&&e.innerText.includes('放弃未保存的修改？'));
+      if(!dialog.length)return false;
+      const buttons=[...dialog[0].querySelectorAll('button')].filter(e=>e.offsetWidth&&e.innerText.trim()==='放弃修改');
+      if(dialog.length!==1||buttons.length!==1)throw Error('AMBIGUOUS_DISCARD');
+      return true;
+    });
+    if(discard)await this.page.click('loc=role:button[name="放弃修改"]',{label:'丢弃本轮预检内容'});
+    await this.page.waitForSelector(':is(.ant-modal,.ant-drawer-open .ant-drawer-content)',{state:'hidden'});this.ownsDialog=false;
   }
   async submit(request,item){
     const p=this.page;
     check(this.ownsDialog&&this.config.write_adapter_status==='verified_create_sn_v1','PREVIEW_ONLY');
-    check(request.mode==='execute'&&item.action==='create'&&request.business_date===dayCN(),'EXECUTE_TODAY_ONLY');
+    const edit=item.action==='edit';
+    check(!edit||this.config.sop_edit_verified===true,'SOP_EDIT_PREVIEW_ONLY');
+    check(request.mode==='execute'&&(item.action==='create'||edit)&&request.business_date===dayCN(),'EXECUTE_TODAY_ONLY');
     await this.account();
     await bindForm(p);
-    const details=this.normalize(await readBoundForm(p),dayCN(),item.spec);
+    const form=await readBoundForm(p);
+    const details=edit?this.editDetails(form):this.normalize(form,dayCN(),item.spec);
     check(Object.values(compareDetails(details,item.spec,request)).every(Boolean),'FINAL_FORM_CHANGED');
-    check(await p.evaluate(since=>!performance.getEntriesByType('resource').some(e=>e.startTime>=since&&new URL(e.name).pathname==='/api/collection-tasks') &&
-      document.querySelector('.ant-modal-title')?.innerText.trim()==='新建任务'&&
-      [...document.querySelectorAll('.ant-modal button.ant-btn-primary')].filter(e=>e.offsetWidth&&!e.disabled).map(e=>e.innerText.replace(/\s/g,'')).join('|')==='确定',this.since),'FORM_OR_SUBMISSION_STATE_CHANGED');
+    const expected=await p.evaluate(edit=>document.querySelector('.ant-drawer-open .collection-task-form')?(edit?'保存':'创建'):'确定',edit);
+    check(await p.evaluate(({since,title,expected})=>!performance.getEntriesByType('resource').some(e=>e.startTime>=since&&new URL(e.name).pathname.startsWith('/api/collection-tasks')) &&
+      document.querySelector('.ant-modal-title,.ant-drawer-open .ant-drawer-title')?.innerText.trim()===title&&
+      [...document.querySelectorAll(':is(.ant-modal,.ant-drawer-open .ant-drawer-content) button.ant-btn-primary')].filter(e=>e.offsetWidth&&!e.disabled).map(e=>e.innerText.replace(/\s/g,'')).join('|')===expected,{since:this.since,expected,title:edit?'编辑任务':'新建任务'}),'FORM_OR_SUBMISSION_STATE_CHANGED');
     this.ownsDialog=false;
     // Exactly one native DOM activation. A browser driver's retry on detachment can duplicate a write.
-    await p.evaluate(()=>{
-      const b=[...document.querySelectorAll('.ant-modal button.ant-btn-primary')].filter(e=>e.offsetWidth&&!e.disabled);
-      if(b.length!==1||b[0].innerText.replace(/\s/g,'')!=='确定')throw Error('CONFIRM_CHANGED');
+    await p.evaluate(expected=>{
+      const b=[...document.querySelectorAll(':is(.ant-modal,.ant-drawer-open .ant-drawer-content) button.ant-btn-primary')].filter(e=>e.offsetWidth&&!e.disabled);
+      if(b.length!==1||b[0].innerText.replace(/\s/g,'')!==expected)throw Error('CONFIRM_CHANGED');
       b[0].click();
-    });
-    await p.waitForSelector('.ant-modal',{state:'hidden',timeout:12000});
+    },expected);
+    await p.waitForSelector(':is(.ant-modal,.ant-drawer-open .ant-drawer-content)',{state:'hidden',timeout:12000});
     return {click_dispatched:true,outcome:'unverified'};
   }
   async lookup(request,item,record){
+    if(item.action==='edit')return {task_ids:[String(item.target_task_id)],complete:true};
     check(item.action==='create','EDIT_REQUIRES_SEPARATE_VERIFICATION');
     const ids=await this.search(item.spec,request.business_date);
     return {task_ids:ids.filter(id=>!(record.baseline_task_ids??[]).includes(id)),complete:true,absence_confirmed:false};
   }
-  async read(id,request,item){
+  async read(id,request,item,phase='final'){
+    if(phase==='concurrency'&&this.ownsDialog)return this.concurrentRead(id,request,item);
     const p=this.page,s=item.spec;
     check(/^\d+$/.test(id),'TASK_ID_REQUIRED');
-    await this.binding(s);
+    if(phase!=='concurrency')await this.binding(s);
     const rows=await this.table('/data-collection','请输入任务名称或ID',id);
     const row=one(rows.filter(r=>r['任务ID']===id),'READBACK_ID_NOT_UNIQUE');
     const date=unbox(row,'时间').match(/创建\s*(\d{4}\.\d{2}\.\d{2})/)?.[1]?.replaceAll('.','-');
     check(unbox(row,'采集设备').split('\n').includes(s.device.id),'ROW_SN_MISMATCH');
-    const dispatch=/^pi/i.test(s.device.id)?null:verifyDispatch(await readDispatch(p,id),id,s,this.bound);
+    const raw=/^pi/i.test(s.device.id)?null:await readDispatch(p,id);
+    const dispatch=raw?verifyDispatch(raw,id,s,this.bound):null;
+    if(raw)this.snapshot=sha256(canonical(raw));
     await p.click('tr[data-row-key="'+id+'"] button[aria-label="编辑"]',{label:'只读回查该编号的任务字段'});
-    await p.waitForSelector('.ant-modal',{state:'visible'});this.ownsDialog=true;
+    await p.waitForSelector(':is(.ant-modal,.ant-drawer-open .ant-drawer-content)',{state:'visible'});this.ownsDialog=true;
     try{
-      await p.waitForFunction(()=>document.querySelector('.ant-modal .assignment-field .ant-select-selection-item')?.innerText&&document.querySelector('.ant-modal textarea')?.value,null,{timeout:8000});
+      await p.waitForFunction(sn=>document.querySelector(':is(.ant-modal,.ant-drawer-open .ant-drawer-content) .assignment-field .ant-select-selection-item')?.innerText.includes(')'+sn+'(')&&document.querySelector(':is(.ant-modal,.ant-drawer-open .ant-drawer-content) textarea')?.value,s.device.id,{timeout:8000});
+      check(await p.evaluate(()=>document.querySelector('.ant-modal-title,.ant-drawer-open .ant-drawer-title')?.innerText.trim()==='编辑任务'),'NOT_EDIT_DIALOG');
       await bindForm(p);
       const form=await readBoundForm(p);
       if(dispatch){
         check(form.device_label.includes(')'+dispatch.device_id+'('),'EDIT_LABEL_DIFFERENT_SN');
         const {person_id,endpoint_sn,...details}=this.normalize(form,date,s);
-        return {task_id:unbox(row,'任务ID'),...details,...dispatch,observed:form,
+        const actual={task_id:unbox(row,'任务ID'),...details,...dispatch,observed:form,
           label_matches_binding:Boolean(person_id&&endpoint_sn)};
+        if(phase==='before')this.before=actual;
+        return actual;
       }
       return {task_id:unbox(row,'任务ID'),...this.normalize(form,date,s),observed:form};
-    }finally{await this.discard();}
+    }finally{if(phase!=='before'||!this.before)await this.discard();}
   }
 }

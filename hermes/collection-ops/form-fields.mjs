@@ -28,11 +28,12 @@ export function resolveFields(rows) {
 export async function observeForm(page) {
   return page.evaluate(() => {
     const visible = e => !!e && e.getBoundingClientRect().width > 0 && getComputedStyle(e).visibility !== 'hidden';
-    const dialogs = [...document.querySelectorAll('.ant-modal')].filter(visible);
+    const dialogs = [...document.querySelectorAll('.ant-modal,.ant-drawer-open .ant-drawer-content')].filter(visible);
     if (dialogs.length !== 1) throw new Error('FORM_NOT_UNIQUE');
-    const rows = [...dialogs[0].querySelectorAll('.form-row:has(> .form-label),.ant-form-item,.assignment-field,.tag-field')];
+    const rows = [...dialogs[0].querySelectorAll('.form-row:has(> .form-label),.ant-form-item:not(:has(.collection-task-form__duration)),.assignment-field,.tag-field,.collection-task-form__duration,.collection-task-form__switch')];
     return rows.map((r, index) => {
-      const label = r.querySelector(':scope > .form-label,:scope > .ant-form-item-label,:scope > span:first-child')?.innerText.trim() ?? '';
+      const label = (r.matches('.collection-task-form__duration') ? r.querySelector('input[aria-label]')?.ariaLabel :
+        r.querySelector(':scope > .form-label,:scope > .ant-form-item-label,:scope > .ant-form-item-row > .ant-form-item-label,:scope > span:first-child')?.innerText.trim()) ?? '';
       return { key: `row-${index}`, label, text: r.innerText,
         required: r.className.includes('--required') || label.includes('*') || !!r.querySelector('[required],[aria-required=true],.ant-form-item-required'),
         editable: !!r.querySelector('input,textarea,[role=switch]'),
@@ -48,12 +49,14 @@ export async function bindForm(page) {
   const fields = resolveFields(rows);
   await page.evaluate(({ rows, fields }) => {
     const visible = e => e.getBoundingClientRect().width > 0 && getComputedStyle(e).visibility !== 'hidden';
-    const dialog = [...document.querySelectorAll('.ant-modal')].filter(visible)[0];
+    const dialog = [...document.querySelectorAll('.ant-modal,.ant-drawer-open .ant-drawer-content')].filter(visible)[0];
     for (const old of document.querySelectorAll('[data-collection-field]')) old.removeAttribute('data-collection-field');
-    const current = [...dialog.querySelectorAll('.form-row:has(> .form-label),.ant-form-item,.assignment-field,.tag-field')];
+    const current = [...dialog.querySelectorAll('.form-row:has(> .form-label),.ant-form-item:not(:has(.collection-task-form__duration)),.assignment-field,.tag-field,.collection-task-form__duration,.collection-task-form__switch')];
+    if(current.length!==rows.length)throw new Error('FORM_CHANGED_DURING_DISCOVERY');
     for (const [name, key] of Object.entries(fields)) {
       const observed = rows.find(r => r.key === key);
-      const matches = current.filter(r => (r.querySelector(':scope > .form-label,:scope > .ant-form-item-label,:scope > span:first-child')?.innerText.trim() ?? '') === observed.label && r.innerText === observed.text);
+      const matches = current.filter(r => ((r.matches('.collection-task-form__duration') ? r.querySelector('input[aria-label]')?.ariaLabel :
+        r.querySelector(':scope > .form-label,:scope > .ant-form-item-label,:scope > .ant-form-item-row > .ant-form-item-label,:scope > span:first-child')?.innerText.trim()) ?? '') === observed.label);
       if (matches.length !== 1) throw new Error('FORM_CHANGED_DURING_DISCOVERY');
       matches[0].setAttribute('data-collection-field', name);
     }

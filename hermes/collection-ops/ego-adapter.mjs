@@ -22,5 +22,7 @@ export async function existingEgoAdapter(runtime,config) {
     await page.goto('https://ldp.lingrobotics.com/data-collection');
     await page.waitForSelector('input[placeholder="请输入任务名称或ID"]',{timeout:14000});
   }
-  return new LiveCreate(page,config);
+  const live=new LiveCreate(page,config);
+  live.task=task;
+  return live;
 }

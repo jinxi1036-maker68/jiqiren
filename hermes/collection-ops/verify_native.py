@@ -24,6 +24,7 @@ def verify(engine, home, source, crosschat=None):
     manager = get_plugin_manager()
     manager.discover_and_load(force=True)
     assert manager.has_hook('pre_llm_call') and manager.has_hook('post_tool_call')
+    assert 'collection_task' in manager._plugin_tool_names, 'Collection tool not registered'
     if crosschat:
         assert 'company_feishu_crosschat' in manager._plugin_tool_names, 'Crosschat tool not registered'
     from hermes_cli.lifecycle import invoke_hook

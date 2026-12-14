@@ -40,7 +40,7 @@ const adapter=new Proxy({}, {get:(_,key)=>async (...args)=>{
 }});
 const result=await runOperation(request,adapter,{root:${JSON.stringify(privateRoot)}});
 console.log(JSON.stringify(result));
-if(result.status!=='superseded' && result.status!=='verified' && !(result.status==='prepared' && (request.mode!=='execute'||request.items.every(i=>i.action==='draft_sop'))))
+if(result.status!=='cancelled' && result.status!=='superseded' && result.status!=='verified' && !(result.status==='prepared' && (request.mode!=='execute'||request.items.every(i=>i.action==='draft_sop'))))
   throw new Error('NOT_VERIFIED_CHECK_LEDGER_DO_NOT_RESUBMIT');
 `,{encoding:'utf8',flag:'wx'});
 console.log(JSON.stringify({operation_id:request.operation_id,mode:request.mode,entry:pathToFileURL(entry).href,

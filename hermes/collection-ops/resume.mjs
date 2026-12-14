@@ -12,7 +12,9 @@ if(state.operation_id!==id||state.fingerprint!==sha256(canonical(state.request))
 const items=state.request.items.map(i=>{const r=state.items[i.item_id]??{};
   return {item_id:i.item_id,action:i.action,task_id:r.task_id??i.target_task_id,status:r.status??'pending',
     assignment_type:r.assignment_type,claim_status:r.claim_status,error:r.error,failed_checks:Object.keys(r.checks??{}).filter(k=>!r.checks[k]),evidence:r.evidence_path};});
-if(state.superseded_by){
+if(state.cancelled_at){
+ console.log(JSON.stringify({operation_id:id,status:'cancelled',reason:state.reason}));
+}else if(state.superseded_by){
  console.log(JSON.stringify({operation_id:id,status:'superseded',superseded_by:state.superseded_by}));
 }else if(mode==='status'){
  console.log(JSON.stringify({operation_id:id,business_date:state.request.business_date,items,

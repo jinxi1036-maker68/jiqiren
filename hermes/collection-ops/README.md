@@ -8,6 +8,18 @@ Runtime: `~/.hermes/tools/company-collection-ops/`. Local requests, ledgers,
 lessons, credentials and evidence **must not be committed** to this public repo.
 Tests use synthetic identities and a simulated platform.
 
+## Routine Feishu requests
+
+Use `collection_task` in an approved group. The gateway supplies the current
+sender, chat and source message. Use `status` for historical receipts and
+`lookup` for live claim verification. For a same-day create, supply a verified
+reference task in the same group, collector and device suffix, plus a new SOP
+or explicit copy instruction. The reference fixes project, scene, hours and
+annotation. Use the full operation interface for other cases. Preview is the
+default. A single authorized execute includes preflight and task-ID readback.
+An error or unknown outcome requires ledger review before further action.
+SOP edits remain preview-only on the current deployment.
+
 ## Command entry consistency
 
 Windows and Git Bash both resolve the single managed `~/.hermes/bin/hermes.exe`.

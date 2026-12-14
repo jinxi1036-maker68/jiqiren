@@ -118,7 +118,7 @@ export function compareDetails(actual, spec, request) {
       wanted.binding_endpoint_sn=spec.device.endpoint_sn;
       delete wanted.endpoint_sn;
     }
-    wanted.claim_status='unclaimed';
+    wanted.claim_status=actual.claim_status==='claimed_by_target'?'claimed_by_target':'unclaimed';
   }
   for (const [k, v] of Object.entries(wanted)) checks[k] = actual?.[k] === v;
   return checks;
@@ -127,9 +127,18 @@ export function compareDetails(actual, spec, request) {
 function all(checks) { return Object.values(checks).every(v => v === true); }
 
 export async function runOperation(input, adapter, { root, now = () => new Date(), maxReadAttempts = 3, sleep = ms => new Promise(r => setTimeout(r, ms)) } = {}) {
-  const request = validateRequest(input);
   required(path.isAbsolute(root ?? ''), 'PRIVATE_ABSOLUTE_STATE_ROOT_REQUIRED');
-  const release = await acquireAccountLock(root, request.account_id);
+  const account = typeof input.resolve === 'function' ? input.account_id : validateRequest(input).account_id;
+  required(account,'ACCOUNT_REQUIRED');
+  const release = await acquireAccountLock(root, account);
+  try {
+    const request = validateRequest(typeof input.resolve === 'function' ? await input.resolve() : input);
+    required(request.account_id === account, 'WRONG_ACCOUNT_OR_ROLE');
+    return await runLocked(request,adapter,{root,now,maxReadAttempts,sleep});
+  } finally {await release();}
+}
+
+async function runLocked(request,adapter,{root,now,maxReadAttempts,sleep}) {
   const file = path.join(root, 'operations', `${request.operation_id}.private.json`);
   let state;
   const save = async () => { state.updated_at = now().toISOString(); await atomicJson(file, state); };
@@ -186,6 +195,7 @@ export async function runOperation(input, adapter, { root, now = () => new Date(
       state = { schema_version: 1, operation_id: request.operation_id, fingerprint, request: identityPayload(request), items: {} };
       await save();
     }
+    if(state.cancelled_at)return {status:'cancelled',operation_id:request.operation_id};
     if(state.superseded_by) return {status:'superseded',operation_id:request.operation_id,superseded_by:state.superseded_by};
     delete state.last_error;
     if (state.retry_at && Date.parse(state.retry_at) > +now()) return { status: 'waiting', retry_at: state.retry_at, operation_id: request.operation_id };
@@ -230,8 +240,8 @@ export async function runOperation(input, adapter, { root, now = () => new Date(
         }
         if (recovering || request.mode === 'reconcile') continue;
         if (item.action === 'edit') {
-          const current = await read(() => adapter.read(String(item.target_task_id), request, item));
-          required(Object.entries(item.expected_current).every(([k, v]) => canonical(current[k]) === canonical(v)), 'CONCURRENT_CHANGE_RECONFIRM');
+          const current = await read(() => adapter.read(String(item.target_task_id), request, item, 'before'));
+          required(Object.entries(item.expected_current).every(([k, v]) => canonical(k==='person_id' && current.assignment_type==='sn'?current.binding_person_id:current[k]) === canonical(v)), 'CONCURRENT_CHANGE_RECONFIRM');
         }
         const prepared = await adapter.prepare(request, item);
         required(prepared.autosave === false, 'AUTOSAVE_FORM_READ_ONLY');
@@ -244,8 +254,8 @@ export async function runOperation(input, adapter, { root, now = () => new Date(
         // Edit optimistic check immediately before submission as well as before
         // opening the form. Adapters must use a separately opened read view.
         if (item.action === 'edit') {
-          const current = await read(() => adapter.read(String(item.target_task_id), request, item));
-          required(Object.entries(item.expected_current).every(([k, v]) => canonical(current[k]) === canonical(v)), 'CONCURRENT_CHANGE_RECONFIRM');
+          const current = await read(() => adapter.read(String(item.target_task_id), request, item, 'concurrency'));
+          required(Object.entries(item.expected_current).every(([k, v]) => canonical(k==='person_id' && current.assignment_type==='sn'?current.binding_person_id:current[k]) === canonical(v)), 'CONCURRENT_CHANGE_RECONFIRM');
         }
         record.status = 'submitted'; record.submitted_at = now().toISOString(); await save();
         // Never retry this method, even for a timeout or a 429.
@@ -282,5 +292,5 @@ export async function runOperation(input, adapter, { root, now = () => new Date(
   } catch (error) {
     if (state) { state.last_error = error.message; await save(); }
     throw error;
-  } finally { await release(); }
+  }
 }

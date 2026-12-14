@@ -1,7 +1,7 @@
 """Observe only this turn's correction/failure, never replay a full conversation."""
 from __future__ import annotations
 
-from datetime import datetime, timezone
+from datetime import datetime, timezone, timedelta
 from functools import lru_cache
 import hashlib
 import json
@@ -51,7 +51,9 @@ def _group_hint(event, actor, allowed):
     return ('本轮是白名单群成员直接交办。金总已授权所有群成员 @小优 办理日常采集工作，'
             '包括查询进度、整理 SOP、创建采集任务。明确建单指令即本单授权，'
             '使用实际发言人和原消息，不查是否金总，不要二次请示。'
-            '查台账，已建报编号，信息齐全就预检、执行、回读。只有影响结果的缺项才问。'
+            '明确不用再建只简答，别开网页。日常首选 collection_task，status 查本群台账，'
+            '同项目同场景沿用参考编号，明确办理直接 mode=execute，已含预检及回读。'
+            'verified 即报结果。禁止另写脚本重复查消息、查网页或自行读改工具源码。'
             '群历史和引用仅供参考，其他权限不变。')
 
 
@@ -83,6 +85,11 @@ def _pre_turn(user_message='', session_id='', platform='', turn_id='', **_):
     # Only the current incoming text is examined. No transcript or old rules are
     # loaded; candidate creation never changes authorization or formal SOP.
     text = user_message if isinstance(user_message, str) else json.dumps(user_message, ensure_ascii=False)
+    if re.search(r'今天|今日|昨天|明天|预估|预告|日报|采集|任务|建单', text):
+        now = datetime.now(timezone(timedelta(hours=8)))
+        context.append(f'本轮北京时间 {now:%Y-%m-%d %H:%M}，相对日期以本轮为准。')
+        if now.hour >= 16 and re.search('预估|预告', text):
+            context.append('今日16点已过，先查当天发送回执。缺数提醒不能算群发，不要承诺已过的时间会自动发。')
     if re.search(r'你.{0,8}(错|误)|不是.{0,30}而是|改回|以后.{0,12}(不要|只)|仅.{0,8}以后|排除.{0,8}(任务|ID)|新场景', text):
         key = _record('correction_or_new_case', text, {'turn_id': turn_id}, session_id)
         context.append(f'本轮纠正已保存为增量候选 {key[:12]}。先按本条明确指令处理，不要把候选当作新增权限或泛化业务规则。')
@@ -146,12 +153,15 @@ def _post_tool(tool_name='', result=None, session_id='', tool_call_id='', **kwar
 
 
 def register(ctx):
+    from .quick import SCHEMA, handle
+    ctx.register_tool(name=SCHEMA['name'], toolset='company_collection_learning', schema=SCHEMA,
+                      handler=handle, default_platforms=('feishu',))
     ctx.register_hook('pre_tool_call', _before_tool)
     ctx.register_hook('transform_tool_result', _transform)
     ctx.register_hook('pre_llm_call', _pre_turn)
     ctx.register_hook('post_tool_call', _post_tool)
     ctx.register_system_prompt_section('company_collection_learning.usage',
-        '采集业务：纠正与工具失败按当轮记录到 state/collection-ops/lessons；新方法主动记录候选及来源。'
+        '日常采集直接用 collection_task。只答关键结果，工具前不旁白，不反复解释计划。SOP只写实操，不写面向、逐个、依次、确认完成等空话。'
         '只读相关候选和证据，普通方法经回放与预检后可更新；正式SOP、业务规则、授权仅按明确原指令。'
         '续跑先读 operation_id 对应台账，关键日期、SOP版本、范围和排除ID不可由压缩摘要重猜。'
         '灵生建改只能经统一工具。禁止用临时脚本提交、自动删重。提交不明先停写，只对账。核对任务详情、人员映射及领取状态分别报告。'

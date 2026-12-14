@@ -261,3 +261,72 @@ test('superseded zero-write preview cannot run even from an old generated file',
   assert.equal((await runOperation(r,p,opts)).superseded_by,'replacement');
   assert.equal(p.submissions,0);
 });
+
+import {checkSop,selectBinding,buildRequest,runQuick} from '../quick-task.mjs';
+test('quick mode rejects passive filler and ambiguous device suffixes before writing',()=>{
+  for(const text of ['面向桌子','依次放好','逐个完成','确认收集完成','完成本次采集动作'])
+    assert.throws(()=>checkSop('1. 拿起物品\n2. '+text),/REPHRASE_ACTION_LINES:2/);
+  const one={'设备 ID':'SN-TEST123\nEDGE-0001','采集员':'合成甲\n00000000000'};
+  const two={'设备 ID':'SN-TEST123\nEDGE-0002','采集员':'合成乙\n11111111111'};
+  assert.equal(selectBinding([one,two],'合成甲','T123').endpoint,'EDGE-0001');
+  assert.throws(()=>selectBinding([one,one],'合成甲','T123'),/NEED_UNIQUE/);
+  assert.throws(()=>selectBinding([two],'合成甲','T123'),/NEED_UNIQUE/);
+});
+test('compact input defaults to preview, requires explicit reuse, pins the sender and original hash',()=>{
+  const r=fixture(),s=r.items[0].spec,base={id:'10',spec:s,date:r.business_date};
+  const make=args=>buildRequest(args,r.origin,r.account_id,base,{device:s.device,person:s.person},base.date);
+  assert.throws(()=>make({action:'create'}),/EXPLICIT_COPY/);
+  const c=make({action:'create',copy_sop:true});
+  assert.equal(c.mode,'preview'); assert.equal(c.authorization.actor_id,r.origin.actor_id);
+  const e=make({action:'edit_sop',sop:'1. 拿起物品',mode:'execute'});
+  assert.equal(e.items[0].target_task_id,base.id);
+  assert.equal(e.items[0].expected_current.sop_sha256,s.sop.sha256);
+  assert.equal(e.items[0].spec.sop.sha256,sha256('1. 拿起物品'));
+  assert.throws(()=>make({action:'edit_sop',sn:'new',sop:'1. 拿起物品'}),/SOP_EDIT_ONLY/);
+});
+test('quick status reads only the current group and needs no browser or network',async t=>{
+  const {root:home}=await setup(t),r=fixture();
+  const root=path.join(home,'state','collection-ops');
+  await runOperation(r,new FakePlatform(),{root});
+  const dir=path.join(home,'tools','company-collection-ops');
+  await fs.mkdir(dir,{recursive:true});await fs.writeFile(path.join(dir,'runtime.private.json'),JSON.stringify({account_id:r.account_id}));
+  const status=origin=>runQuick({args:{action:'status'},origin},home,null);
+  assert.equal((await status(r.origin)).items[0].task_id,'100');
+  assert.equal((await status({...r.origin,chat_id:'other'})).items.length,0);
+});
+test('single-call execution resolves only while locked and performs exactly one submission',async t=>{
+  const opts=await setup(t),r=fixture(),a=new FakePlatform();
+  const q={account_id:r.account_id,resolve:async()=>{
+    await assert.rejects(acquireAccountLock(opts.root,r.account_id),/BUSY/);
+    return r;
+  }};
+  assert.equal((await runOperation(q,a,opts)).status,'verified');
+  assert.equal((await runOperation(q,a,opts)).status,'verified');
+  assert.equal(a.submissions,1);assert.equal(a.preparations,1);
+});
+test('SOP-only edits refuse any incidental form change and protect the saved version',async()=>{
+  const {LiveCreate}=await import('../live-create.mjs');
+  const live=new LiveCreate({},{});
+  live.before={observed:{sop:'old',device_label:'SN-A',scene:'class'},sop_sha256:sha256('old')};
+  assert.equal(live.editDetails({...live.before.observed,sop:'new'}).sop_sha256,sha256('new'));
+  assert.throws(()=>live.editDetails({...live.before.observed,scene:'other',sop:'new'}),/OTHER_FIELDS/);
+});
+
+test('claimed SN requires both actual collector ID and exact physical serial',()=>{
+  const s=fixture().items[0].spec,ids=[s.device.id],bound={person_id:s.person.id,endpoint:'test'};
+  const row={taskId:'1',name:s.task_name,assignmentMode:'standard',assignmentType:'device',
+    collectorAccountIds:[],deviceIds:ids,deviceDisplayIds:ids,deviceEdgeIds:ids,
+    projectId:s.project.id,projectName:s.project.name,
+    claim:{claimId:'abc',claimedAt:'today',deviceSn:s.device.id,userId:s.person.id}};
+  assert.equal(verifyDispatch(row,'1',s,bound).claim_status,'claimed_by_target');
+  for(const bad of [{deviceSn:'other'},{userId:'other'}]){
+    assert.throws(()=>verifyDispatch({...row,claim:{...row.claim,...bad}},'1',s,bound),/CLAIM/);
+  }
+});
+test('manually completed and cancelled operations cannot be resubmitted',async t=>{
+  const opts=await setup(t),p=new FakePlatform(),r=fixture();
+  await runOperation({...r,mode:'preview'},p,opts);
+  const f=path.join(opts.root,'operations',r.operation_id+'.private.json');
+  await fs.writeFile(f,JSON.stringify({...JSON.parse(await fs.readFile(f,'utf8')),cancelled_at:'2026-12-10'}));
+  assert.equal((await runOperation(r,p,opts)).status,'cancelled');assert.equal(p.submissions,0);
+});
