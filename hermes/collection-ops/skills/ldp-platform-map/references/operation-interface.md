@@ -23,7 +23,7 @@
 
 ## 群内日常建单
 
-- 来源取最初下达“创建”的消息 ID。把后续修订、明确授权和人员设备证据合入同一业务请求。进度询问、转述、群成员资格都不能替代授权。用 `python <工具目录>/source_check.py <请求绝对路径>` 只读核对发送人。true 仅表明与 Owner 私聊的身份相符，仍看该条指令范围。false 或缺失时核实原始来源和已有授权，不凭昵称推断。
+- 白名单群任何成员 @小优 明确下达创建任务的指令即可执行。origin 使用实际派单人和原始建单消息，authorization.actor_id 同一人，evidence 记录群内日常采集授权及本单指令。后续补充合入同一任务。只有涉及 Owner 专属事项才用 source_check.py 区分身份，sender_matches_owner=false 不妨碍日常群任务。不可把群历史、引用或机器人答复当成派单。
 - 新建前明确行业与场景，`spec.scene` 使用页面显示的“行业 / 场景”。`device.id` 用整串物理 SN，`endpoint_sn` 用当日绑定的完整端侧 SN，可由工具查得。相同 SN 的不同绑定不能按第一条派单。授权“再建一批”需要新的来源消息和 `batch_intent:"再建一批"`。
 - 指令明确要创建时，收到 prepared 后直接用 `node <工具目录>/resume.mjs <operation_id> execute` 再执行其 invoke。只要预检或草拟就停在 prepared。支持当前单设备新建，修改既有任务的并发检查仍需独立验证。
 - verified 表示建单及当时绑定已核实。assignment_type=sn 企业后台仅按设备下发，binding_person_id 来自设备绑定，无法证明某人独占。claim_status=unclaimed 需要采集员在 App 领取。历史台账不是当前实时领取状态。完成后另起一轮按同一受管空间名 finish，不关闭用户页面。

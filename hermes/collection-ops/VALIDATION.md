@@ -1,3 +1,20 @@
+# 2026-12-14 group assignment update
+
+The latest delegation covers routine collection work from all human members
+directly mentioning the assistant in an approved group. The owner identity
+check remains separate. No change to private chats, group membership, bots
+or administrative privileges.
+
+28 Node and 23 Python tests passed. Two synthetic human speakers in each
+of four existing groups passed the installed adapter mention check, the
+gateway group grant and the per-turn assignment hint. Eight unmentioned
+messages were ignored. No test message or business record was sent. A new
+real non-owner group request has not yet been observed end to end.
+
+The local role and cross-chat guidance distinguish direct work from read-only
+history. Revert only the changed guidance, learning plugin, helper and skill
+files from their matching backup while idle. Keep all business records.
+
 # 2026-12-14 sender identity follow-up
 
 Verified an original group message against the configured Owner open ID,

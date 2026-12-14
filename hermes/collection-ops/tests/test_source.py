@@ -51,15 +51,23 @@ class Source(unittest.TestCase):
             policy.write_text(json.dumps({**identity, field: 'wrong'}))
             self.assertFalse(check(self.home, origin))
 
-    def test_live_actor_not_quoted_or_mixed_sender(self):
-        from learning_plugin import _owner_hint
-        policy = self.home / 'tools/company-feishu-crosschat/policy.json'
-        policy.parent.mkdir()
-        identity = dict(owner_user_id='account', owner_union_id='alt', owner_open_id='ou_synthetic')
-        policy.write_text(json.dumps(identity))
-        event = dict(ACTOR_ID='account', USER_ID='account', USER_ID_ALT='alt',
-                     CHAT_TYPE='group', MESSAGE_ID='ask')
-        self.assertIn('金总本人', _owner_hint(self.home, event.get))
-        for change in [dict(ACTOR_ID='other'), dict(ACTOR_ID=''), dict(USER_ID='other'),
-                       dict(USER_ID_ALT=''), dict(CHAT_TYPE='dm'), dict(MESSAGE_ID='')]:
-            self.assertFalse(_owner_hint(self.home, {**event, **change}.get))
+    def test_all_direct_group_senders_can_assign_routine_work(self):
+        from learning_plugin import _group_hint
+        from types import SimpleNamespace as NS
+        for actor in ('member-a', 'member-b', 'owner'):
+            event = NS(source=NS(chat_type='group', chat_id='team', user_id=actor, is_bot=False),
+                       message_id='ask')
+            self.assertIn('所有群成员', _group_hint(event, actor, {'team'}))
+
+    def test_group_authority_does_not_cross_scopes(self):
+        from learning_plugin import _group_hint
+        from types import SimpleNamespace as NS
+        source = dict(chat_type='group', chat_id='team', user_id='member', is_bot=False)
+        for change in [dict(chat_id='unknown'), dict(chat_type='dm'), dict(is_bot=True), dict(user_id='other')]:
+            event = NS(source=NS(**{**source, **change}), message_id='ask')
+            self.assertFalse(_group_hint(event, 'member', {'team'}))
+        event = NS(source=NS(**source), message_id='ask')
+        self.assertFalse(_group_hint(event, '', {'team'}))
+        self.assertFalse(_group_hint(None, 'member', {'team'}))
+        event.message_id = ''
+        self.assertFalse(_group_hint(event, 'member', {'team'}))
