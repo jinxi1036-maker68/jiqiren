@@ -1,3 +1,23 @@
+# 2026-12-14 collection operations release
+
+- 39 Node and 34 Python tests passed. The isolated native v1 engine registered
+  both tools and short-circuited a synthetic acknowledgement without inference.
+  The first isolated fixture lacked a Feishu policy. A synthetic mention-only
+  policy was added to exercise the real session and hook path.
+- Five SQLite restore probes passed. The original supervisor started one new
+  gateway on the pinned version. Feishu connected, the heartbeat matched the
+  new process, both tools registered and the six jobs remained unchanged.
+- A read-only historical query against the installed ledger returned four
+  verified task receipts in 109, 108 and 101 ms. A reminder receipt did not
+  count as a group delivery. These durations cover local tool invocation only.
+- Role, memory and user preference material fell from 10,493 to 4,364
+  characters. Original private references are retained. Provider throttling
+  prevented a paired token benchmark. No live model requests or business
+  submissions were made by this validation. Bulk writes, real network
+  recovery, SOP edits and end-to-end timing still need ordinary business
+  evidence. SOP editing stays in preview mode.
+- See the [deployment and recovery record](../../knowledge/reports/2026-12-14_HERMES_OPERATIONS.md).
+
 # 2026-12-14 collection speed and precision
 
 Two earlier Feishu creates took 259 s and 274 s across 12 and 13 tool

@@ -10,15 +10,31 @@ Tests use synthetic identities and a simulated platform.
 
 ## Routine Feishu requests
 
-Use `collection_task` in an approved group. The gateway supplies the current
-sender, chat and source message. Use `status` for historical receipts and
-`lookup` for live claim verification. For a same-day create, supply a verified
-reference task in the same group, collector and device suffix, plus a new SOP
-or explicit copy instruction. The reference fixes project, scene, hours and
-annotation. Use the full operation interface for other cases. Preview is the
-default. A single authorized execute includes preflight and task-ID readback.
-An error or unknown outcome requires ledger review before further action.
-SOP edits remain preview-only on the current deployment.
+Use `collection_task` in a mention-only approved group or the verified owner DM.
+Native Feishu metadata supplies chat, actor and message IDs. Groups see their
+own receipts. Owner DM references may also use approved groups. Use `status`
+for historical records, `device` for a current collector and suffix match,
+and `lookup` for a live claim. A same-day reference supplies project, scene,
+hours and annotation. To carry forward yesterday's work, the original message
+must specify that intent. Recheck the original and resolve today's bindings.
+Provide a new SOP or explicit copy instruction. A first job may instead use an
+explicit template, task name and SOP. For a routine batch pass `targets` with
+person and suffix per item. Existing approvals for large operations still apply.
+
+Preview is the default. An authorized execute includes preflight, one submission
+per item and independent ID readback. Use `resume` and the original quick
+operation ID for a continuation. A lost response forces reconciliation before
+any new writes. SOP edits remain preview-only on the current deployment.
+
+`collection_review` separates spoken daily measures, arithmetic, platform data,
+and QA. It checks appeal thresholds per task and can compare supplied settlement
+figures privately. Exact owner forecast messages publish today's local file
+without overwriting different data. Receipt checks distinguish a verified
+group message from a missing-data reminder. Sending stays with existing
+authorized workflows. No schedule is added. Daily usage totals contain counts
+and timing only. Routine effort changes only when an existing compatible
+request already contains an explicit high setting. Preserve the existing
+provider and the original effort on other requests.
 
 ## Command entry consistency
 
