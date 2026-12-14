@@ -330,3 +330,58 @@ test('manually completed and cancelled operations cannot be resubmitted',async t
   await fs.writeFile(f,JSON.stringify({...JSON.parse(await fs.readFile(f,'utf8')),cancelled_at:'2026-12-10'}));
   assert.equal((await runOperation(r,p,opts)).status,'cancelled');assert.equal(p.submissions,0);
 });
+
+import {batch,planTemplate,savedRequest} from '../quick-task.mjs';
+import {canonical} from '../operations.mjs';
+test('yesterday is opt-in, create only and rebind every target before batch execution',async t=>{
+  const r=fixture(),s=r.items[0].spec,day=r.business_date;
+  const old={id:'91',spec:s,date:'2026-12-08'};
+  const args={action:'create',copy_sop:true,task_id:'91'};
+  assert.throws(()=>planTemplate(args,old,day,false),/OTHER_DATES/);
+  assert.throws(()=>planTemplate({action:'edit_sop'},old,day,true),/OTHER_DATES/);
+  const base=planTemplate(args,old,day,true);
+  const bindings=['x','y'].map(id=>({person:{name:'demo'+id,id},device:{...s.device,id:'SN-'+id,binding_person_id:id}}));
+  const make=b=>batch(args,r.origin,r.account_id,base,b,day);
+  assert.throws(()=>validateRequest(make([bindings[0],bindings[0]])),/DUPLICATE_ITEM/);
+  const q=make(bindings);q.intent_hash=sha256(canonical(args));q.mode='execute';
+  const opts=await setup(t),p=new FakePlatform();
+  assert.equal((await runOperation(q,p,opts)).status,'verified');
+  assert.equal(p.submissions,2);
+  const saved=await savedRequest(opts.root,r.origin,r.account_id,{...args,mode:'execute'},day);
+  assert.equal((await runOperation(saved,p,opts)).status,'verified');
+  assert.equal(p.submissions,2);
+  await assert.rejects(savedRequest(opts.root,r.origin,r.account_id,{...args,sop:'changed'},day),/PAYLOAD/);
+  const resume={action:'resume',operation_id:q.operation_id,mode:'execute'};
+  await assert.rejects(savedRequest(opts.root,{...r.origin,actor_id:'other'},r.account_id,resume,day),/ACTOR/);
+  const result=await savedRequest(opts.root,{...r.origin,message_id:'continue'},r.account_id,resume,day);
+  assert.equal(result.origin.message_id,r.origin.message_id);
+});
+test('first task requires an explicit project, scene, title and SOP',()=>{
+  const day='2026-01-01',args={action:'create',template:{project_id:'1',project_name:'Example',scene:'a/b',
+    collection_hours:6,delivery_hours:6,open_annotation:true},task_name:'fixture',sop:'demo'};
+  assert.equal(planTemplate(args,null,day,false).spec.scene,'a/b');
+  assert.throws(()=>planTemplate({...args,sop:''},null,day,false),/EXPLICIT/);
+});
+test('an interrupted batch reconciles without silently sending the rest',async t=>{
+  const r=fixture(),s=r.items[0].spec,opts=await setup(t),p=new FakePlatform();
+  const args={action:'create',copy_sop:true,mode:'execute'};
+  const q=batch(args,r.origin,r.account_id,{spec:s,id:'1',date:r.business_date},
+    ['a','b'].map(id=>({person:{name:id,id},device:{...s.device,id,binding_person_id:id}})),r.business_date);
+  const original=p.submit.bind(p);
+  p.submit=async()=>{await original();throw Error('connection lost')};
+  assert.equal((await runOperation(q,p,opts)).status,'pending');
+  const resume=await savedRequest(opts.root,r.origin,r.account_id,{action:'resume',operation_id:q.operation_id,mode:'execute'},r.business_date);
+  assert.equal(resume.mode,'reconcile');
+  assert.equal((await runOperation(resume,p,opts)).items[0].status,'verified');
+  assert.equal(p.submissions,1);
+});
+
+test('only transient form changes get a second observation, never a submission',async()=>{
+  const {bindForm}=await import('../form-fields.mjs');
+  for(const [message,expected] of [['FIELD_NOT_UNIQUE:sop:0',2],['FORM_CHANGED_DURING_DISCOVERY',2],
+                                    ['FIELD_NOT_UNIQUE:sop:2',1],['NEW_REQUIRED_FIELD:unknown',1]]){
+    let calls=0;
+    await assert.rejects(bindForm({evaluate:async()=>{calls++;throw Error(message)}}));
+    assert.equal(calls,expected);
+  }
+});

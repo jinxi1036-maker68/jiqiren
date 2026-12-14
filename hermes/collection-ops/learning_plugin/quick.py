@@ -7,11 +7,18 @@ import uuid
 
 SCHEMA = {
     'name': 'collection_task',
-    'description': '灵生日常首选。status 查本群已核实记录，无需打开页面。lookup 按 task_id 查实时领取。create 沿用同群当日 task_id 的项目、场景、时长、标注，新人填 person 和 sn 尾号，换动作填 task_name 和 sop，明确同动作可 copy_sop。edit_sop 仅预检指定当日未领取任务的 SOP，未实测的修改勿提交。仅明确要求真实办理才用 execute，内含预检、一次提交、独立回读。不要另写脚本或再次提交。',
+    'description': 'device 核对 person 和 sn，status 查历史，lookup 查实时领取。create 用已核实参考 task_id，今天或明确沿用昨天。person 和 sn 尾号，批量用 targets，无参考时给完整 template。继续原单用 resume + operation_id，换动作填 task_name 和 sop，明确同动作可 copy_sop。edit_sop 仅预检指定未领取任务。明确建单直接 execute，内含预检、提交与独立回读。不要重复提交。',
     'parameters': {'type':'object','additionalProperties':False,'required':['action'],'properties':{
-        'action':{'type':'string','enum':['status','lookup','create','edit_sop']},
+        'action':{'type':'string','enum':['device','status','lookup','create','edit_sop','resume']},
         'mode':{'type':'string','enum':['preview','execute'],'default':'preview'},
+        'operation_id':{'type':'string'},
+        'template':{'type':'object','additionalProperties':False,
+            'required':['project_id','project_name','scene','collection_hours','delivery_hours','open_annotation'],
+            'properties':{'project_id':{'type':'string'},'project_name':{'type':'string'},'scene':{'type':'string'},
+                          'collection_hours':{'type':'number'},'delivery_hours':{'type':'number'},'open_annotation':{'type':'boolean'}}},
         'task_id':{'type':'string','description':'新建参考编号或修改目标编号'},
+        'targets':{'type':'array','minItems':1,'items':{'type':'object','additionalProperties':False,
+                   'required':['person','sn'],'properties':{'person':{'type':'string'},'sn':{'type':'string'}}}},
         'person':{'type':'string'},'sn':{'type':'string'},'task_name':{'type':'string'},
         'sop':{'type':'string','description':'逐行编号，只写真实动作'},'copy_sop':{'type':'boolean'}
     }}
@@ -33,7 +40,7 @@ def invoke(home, payload, module=None):
         cmd = [shutil.which('node') or 'node', str(entry)] if local else [
             exe, 'nodejs', '-e', "await import(" + repr(entry.as_uri()) + ")"]
         try:
-            p = subprocess.run(cmd, capture_output=True, timeout=100, text=True, encoding='utf8',
+            p = subprocess.run(cmd, capture_output=True, timeout=100 + 50 * len(payload["args"].get("targets", [])), text=True, encoding='utf8',
                                errors='replace', creationflags=flags)
             result = next((x[7:] for x in (p.stdout+'\n'+p.stderr).splitlines() if x.startswith('RESULT ')), None)
             if not result:
@@ -62,18 +69,25 @@ def invoke(home, payload, module=None):
 
 
 def handle(args, **kw):
-    from . import _group_hint, _read_groups, _home
-    from gateway.session_context import get_session_env, _SESSION_TURN_EVENT
-    home = _home()
-    actor = get_session_env('HERMES_SESSION_ACTOR_ID','')
-    event = _SESSION_TURN_EVENT.get()
-    allowed = _read_groups(home, (home/'config.yaml').stat().st_mtime_ns)
-    if (get_session_env('HERMES_SESSION_PLATFORM','') != 'feishu'
-            or not _group_hint(event, actor, allowed)):
-        return json.dumps({'status':'blocked','error':'DIRECT_GROUP_EVENT_REQUIRED'})
-    origin = dict(actor_id=actor, message_id=event.message_id, chat_id=event.source.chat_id)
+    from .desk import current
+    import re
     try:
-        result = invoke(home, {'origin':origin, 'args':args})
-    except (OSError, ValueError, subprocess.TimeoutExpired):
+        home, event, actor, groups, role = current()
+        if not role:
+            return json.dumps({'status':'blocked','error':'DIRECT_FEISHU_EVENT_REQUIRED'})
+        origin = dict(actor_id=actor, message_id=event.message_id, chat_id=event.source.chat_id)
+        text = event.text or ''
+        if args.get('mode') == 'execute' and args.get('action') in ('create','edit_sop','resume'):
+            if re.search('不用再|不需要了|别建|暂停|我已经改好|仅预检|只写|不要提交|不用建|先不建|我自己来', text):
+                return json.dumps({'status':'blocked','error':'NO_WRITE_REQUEST'})
+        if args.get('action')=='create' and re.fullmatch(r'[\s，。！]*(?:继续|接着干|接着做|接着建|继续吧|继续执行)[\s，。！]*',text):
+            return json.dumps({'status':'blocked','error':'RESUME_ORIGINAL_OPERATION'})
+        if args.get('action')=='resume' and args.get('mode')=='execute' and not re.search('继续|接着|补建|恢复|确认执行',text):
+            return json.dumps({'status':'blocked','error':'RESUME_INTENT_REQUIRED'})
+        result = invoke(home, {'origin':origin, 'args':args,
+                     'second_batch':bool(re.search('再建一批|另建一批|再创建一批',text) and not re.search('不要|不用|不再|是否|能否|吗|？|[?]',text)),
+                     'previous_day':bool(re.search('昨天|昨日|前一天',text)),
+                     'owner_groups':sorted(groups) if role=='owner' else []})
+    except (OSError, ValueError, KeyError, TypeError, AttributeError, subprocess.TimeoutExpired):
         result = {'status':'unknown','error':'LOOK_UP_LEDGER_NO_RESUBMIT'}
     return json.dumps(result, ensure_ascii=False)

@@ -44,7 +44,18 @@ export async function observeForm(page) {
   });
 }
 
+// A transient re-render is safe to re-observe. Do not retry a submission,
+// unknown required fields or ambiguous choices.
 export async function bindForm(page) {
+  try { return await markFields(page); }
+  catch (e) {
+    if (!/^(FORM_CHANGED_DURING_DISCOVERY|FIELD_NOT_UNIQUE:[^:]+:0)$/.test(e.message)) throw e;
+    await new Promise(resolve=>setTimeout(resolve,200));
+    return markFields(page);
+  }
+}
+
+async function markFields(page) {
   const rows = await observeForm(page);
   const fields = resolveFields(rows);
   await page.evaluate(({ rows, fields }) => {

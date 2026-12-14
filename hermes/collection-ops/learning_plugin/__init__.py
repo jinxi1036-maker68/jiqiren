@@ -73,13 +73,20 @@ def _pre_turn(user_message='', session_id='', platform='', turn_id='', **_):
         return None
     context = []
     try:
-        from gateway.session_context import _SESSION_TURN_EVENT, get_session_env
-        if get_session_env('HERMES_SESSION_CHAT_TYPE', '') == 'group':
-            home = _home()
-            allowed = _read_groups(home, (home / 'config.yaml').stat().st_mtime_ns)
-            hint = _group_hint(_SESSION_TURN_EVENT.get(), get_session_env('HERMES_SESSION_ACTOR_ID', ''), allowed)
-            if hint:
-                context.append(hint)
+        from .desk import current, direct
+        home, event, actor, allowed, role = current()
+        if role:
+            reply = direct(home, event, role, datetime.now(timezone(timedelta(hours=8))))
+            if reply:
+                try:
+                    from .usage import record
+                    record('local_replies', platform='feishu')
+                except (OSError, ValueError, TypeError):
+                    pass
+                return {'action':'block', 'message':reply}
+            context.append(_group_hint(event, actor, allowed) if role == 'group' else
+                           '已核对是本人私聊。日常用 collection_task。日报、预告、回执、申诉初筛、明示数字核算用 collection_review。')
+
     except (ImportError, OSError, ValueError, AttributeError, KeyError, TypeError):
         pass
     # Only the current incoming text is examined. No transcript or old rules are
@@ -90,6 +97,10 @@ def _pre_turn(user_message='', session_id='', platform='', turn_id='', **_):
         context.append(f'本轮北京时间 {now:%Y-%m-%d %H:%M}，相对日期以本轮为准。')
         if now.hour >= 16 and re.search('预估|预告', text):
             context.append('今日16点已过，先查当天发送回执。缺数提醒不能算群发，不要承诺已过的时间会自动发。')
+    if re.search('申诉|质检|标注进度|无效率',text):
+        context.append('按任务ID查标注进度，时长无效率严格大于20%才进入申诉筛查，复核无效且单条至少180秒，填表前人审。')
+    if re.search('不用再|不需要了|我已经改好|我改好了|我自己来',text):
+        context.append('尊重撤回或接手，不再提交。已提交但结果不明只对账，不删除。')
     if re.search(r'你.{0,8}(错|误)|不是.{0,30}而是|改回|以后.{0,12}(不要|只)|仅.{0,8}以后|排除.{0,8}(任务|ID)|新场景', text):
         key = _record('correction_or_new_case', text, {'turn_id': turn_id}, session_id)
         context.append(f'本轮纠正已保存为增量候选 {key[:12]}。先按本条明确指令处理，不要把候选当作新增权限或泛化业务规则。')
@@ -108,7 +119,7 @@ def _before_tool(tool_name='', args=None, **_):
     write = re.search(r'删除|提交|确定|确认|保\s*存|ant-btn-primary|\.submit\s*\(|Popconfirm',raw,re.I)
     ldp = re.search(r'ldp[_.-]|lingrobotics|新建任务|任务名称|采集设备|taskSpace\s*\(', raw,re.I)
     if retired or (ldp and controls and write and re.search(r'新建任务|任务名称|删除|TNAME|任务管理|编辑任务|/task[s/-]|采集总时长',raw,re.I)):
-        return {'action':'block','message':'禁止临时脚本提交或删除灵生任务。用 company-collection-ops/prepare-run.mjs 和原消息台账；提交过只对账。无授权页面时保留待办，继续只读核实。'}
+        return {'action':'block','message':'禁止临时脚本提交或删除灵生任务。用 collection_task 或统一入口和原消息台账；提交过只对账。无授权页面时保留待办，继续只读核实。'}
     return None
 
 
@@ -156,12 +167,18 @@ def register(ctx):
     from .quick import SCHEMA, handle
     ctx.register_tool(name=SCHEMA['name'], toolset='company_collection_learning', schema=SCHEMA,
                       handler=handle, default_platforms=('feishu',))
+    from . import desk, usage
+    ctx.register_hook('post_api_request', usage.on_response)
+    ctx.register_hook('api_request_error', usage.on_error)
+    ctx.register_middleware('llm_request', usage.adjust)
+    ctx.register_tool(name=desk.SCHEMA['name'], toolset='company_collection_learning', schema=desk.SCHEMA,
+                      handler=desk.handle, default_platforms=('feishu',))
     ctx.register_hook('pre_tool_call', _before_tool)
     ctx.register_hook('transform_tool_result', _transform)
     ctx.register_hook('pre_llm_call', _pre_turn)
     ctx.register_hook('post_tool_call', _post_tool)
     ctx.register_system_prompt_section('company_collection_learning.usage',
-        '日常采集直接用 collection_task。只答关键结果，工具前不旁白，不反复解释计划。SOP只写实操，不写面向、逐个、依次、确认完成等空话。'
+        '采集用 collection_task，已有编号先查记录，批量传 targets。日报和质检用 collection_review。只答关键结果，工具前不旁白，不反复解释计划。SOP只写实操，不写面向、逐个、依次、确认完成等空话。'
         '只读相关候选和证据，普通方法经回放与预检后可更新；正式SOP、业务规则、授权仅按明确原指令。'
         '续跑先读 operation_id 对应台账，关键日期、SOP版本、范围和排除ID不可由压缩摘要重猜。'
         '灵生建改只能经统一工具。禁止用临时脚本提交、自动删重。提交不明先停写，只对账。核对任务详情、人员映射及领取状态分别报告。'
