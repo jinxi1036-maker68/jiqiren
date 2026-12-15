@@ -1,7 +1,7 @@
 {
   "schema_version": "personal_ip_state_v1",
-  "date": "2026-12-13",
-  "status": "v0_6_industry_shift_focus_script_028_drafted",
+  "date": "2026-12-15",
+  "status": "v0_7_traffic_diagnosis_500_pool_low_engagement_fixing",
   "owner_confirmed": {
     "founder_real_person_on_camera": true,
     "personal_ip_not_corporate_account": true,
@@ -50,7 +50,7 @@
     "owner_positive_feedback_not_confirmed_published": 1,
     "indexed_script_records": 28
   },
-  "next_step": "Owner审阅IP-20261212-027（仿真vs人工）与IP-20261213-028（山东18部门新政与工业高危工况风向）；确认018/025/026等通过稿的录制发布进度。",
+  "next_step": "按V0.7复盘结论重构下一条口播与剪辑：回到第一人称活人真事/切身痛点＋低门槛评论钩子＋40-45秒紧凑真人正脸少PPT；先向Owner采集一件近几天真实遇到的现场小事/小坑作素材。",
   "links": {
     "index": "personal-ip/knowledge/00_START_HERE.md",
     "diagnosis_v0_2": "personal-ip/research/2026-11-25_IP_SYSTEM_DIAGNOSIS_AND_OPTIMIZATION_V0_2.md",
