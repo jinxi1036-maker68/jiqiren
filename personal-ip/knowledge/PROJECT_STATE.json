@@ -1,7 +1,7 @@
 {
   "schema_version": "personal_ip_state_v1",
   "date": "2026-12-15",
-  "status": "v0_7_real_boss_voice_script_029_drafted",
+  "status": "v0_7_real_boss_voice_script_030_drafted",
   "owner_confirmed": {
     "founder_real_person_on_camera": true,
     "personal_ip_not_corporate_account": true,
@@ -43,14 +43,14 @@
     "measured_posts": 2,
     "verified_social_leads": 0,
     "accounts_verified": false,
-    "draft_scripts": 18,
+    "draft_scripts": 19,
     "recorded_posts": 4,
     "archived_rejected_scripts": 1,
     "superseded_scripts": 1,
     "owner_positive_feedback_not_confirmed_published": 1,
-    "indexed_script_records": 29
+    "indexed_script_records": 30
   },
-  "next_step": "等待Owner审阅IP-20261215-029（V0.7第一人称活人老板带人吐槽稿），拍后按40-44秒紧凑真人正脸少PPT原则剪辑发布；其余两个现场素材切口（跑对接能力差距、网上问来问去害怕踩坑）已存档2026-12-15_REAL_BOSS_FIELD_STORIES.md待下一条接力。",
+  "next_step": "等待Owner审阅IP-20261215-029与IP-20261215-030（均属V0.7第一人称活人老板实录，拍后按40-44秒紧凑真人正脸少PPT剪辑发布）；素材池2026-12-15_REAL_BOSS_FIELD_STORIES.md尚余角度三（031网上问来问去怕踩坑）待接力。",
   "links": {
     "index": "personal-ip/knowledge/00_START_HERE.md",
     "diagnosis_v0_2": "personal-ip/research/2026-11-25_IP_SYSTEM_DIAGNOSIS_AND_OPTIMIZATION_V0_2.md",
@@ -59,8 +59,8 @@
   },
   "data_provenance": "Owner reports goals and preference; publication and performance of 001-002 owner-reported without backend screenshots; 009 is new draft awaiting Owner review",
   "latest_script": {
-    "id": "IP-20261215-029",
-    "path": "personal-ip/scripts/2026/12/IP-20261215-029.md",
+    "id": "IP-20261215-030",
+    "path": "personal-ip/scripts/2026/12/IP-20261215-030.md",
     "status": "DRAFT_V0_1_AWAITING_OWNER"
   },
   "latest_copywriting_research": "personal-ip/research/2026-11-25_DOUYIN_TRAFFIC_AND_ANTI_CHRONOLOGICAL_SCRIPT_MECHANICS.md",
