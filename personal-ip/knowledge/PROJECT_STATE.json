@@ -1,7 +1,7 @@
 {
   "schema_version": "personal_ip_state_v1",
-  "date": "2026-12-15",
-  "status": "v0_7_real_boss_voice_script_032_drafted",
+  "date": "2026-12-18",
+  "status": "v0_7_real_boss_voice_script_033_drafted",
   "owner_confirmed": {
     "founder_real_person_on_camera": true,
     "personal_ip_not_corporate_account": true,
@@ -43,14 +43,14 @@
     "measured_posts": 2,
     "verified_social_leads": 0,
     "accounts_verified": false,
-    "draft_scripts": 21,
+    "draft_scripts": 22,
     "recorded_posts": 4,
     "archived_rejected_scripts": 1,
     "superseded_scripts": 1,
     "owner_positive_feedback_not_confirmed_published": 1,
-    "indexed_script_records": 32
+    "indexed_script_records": 33
   },
-  "next_step": "2026-12-15 V0.7 活人老板系列已备齐 4 条（029带人吐槽/030跑对接差距/031回应怕踩坑/032反常识翻车救场数采门道），待 Owner 拍录并按 40-44 秒紧凑真人正脸少 PPT 剪辑发布，拿到首波真实播放/点赞/评论反馈后复盘迭代。",
+  "next_step": "2026-12-18 已新增紧扣当日热闻（北京“我造我自己”＋车企超级工厂上岗）的 V0.7 第一人称稿 IP-20261218-033；当日另一重磅热点（工信部等九部门 2026-12-18 发布《国家人形机器人产业标准体系建设指南（2026版）》2028年100项国标）已预留给 034；待 Owner 拍录 029–033 并按 40-44 秒紧凑真人正脸少 PPT 剪辑发布拿反馈。",
   "links": {
     "index": "personal-ip/knowledge/00_START_HERE.md",
     "diagnosis_v0_2": "personal-ip/research/2026-11-25_IP_SYSTEM_DIAGNOSIS_AND_OPTIMIZATION_V0_2.md",
@@ -59,8 +59,8 @@
   },
   "data_provenance": "Owner reports goals and preference; publication and performance of 001-002 owner-reported without backend screenshots; 009 is new draft awaiting Owner review",
   "latest_script": {
-    "id": "IP-20261215-032",
-    "path": "personal-ip/scripts/2026/12/IP-20261215-032.md",
+    "id": "IP-20261218-033",
+    "path": "personal-ip/scripts/2026/12/IP-20261218-033.md",
     "status": "DRAFT_V0_1_AWAITING_OWNER"
   },
   "latest_copywriting_research": "personal-ip/research/2026-11-25_DOUYIN_TRAFFIC_AND_ANTI_CHRONOLOGICAL_SCRIPT_MECHANICS.md",
