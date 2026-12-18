@@ -1,7 +1,7 @@
 {
   "schema_version": "personal_ip_state_v1",
   "date": "2026-12-18",
-  "status": "v0_7_real_boss_voice_script_033_drafted",
+  "status": "v0_8_validated_entrant_and_collector_guide_lane_034_drafted",
   "owner_confirmed": {
     "founder_real_person_on_camera": true,
     "personal_ip_not_corporate_account": true,
@@ -39,18 +39,18 @@
   },
   "actual_progress": {
     "confirmed_full_scripts": 8,
-    "confirmed_published_posts": 2,
-    "measured_posts": 2,
+    "confirmed_published_posts": 3,
+    "measured_posts": 3,
     "verified_social_leads": 0,
     "accounts_verified": false,
-    "draft_scripts": 22,
+    "draft_scripts": 21,
     "recorded_posts": 4,
-    "archived_rejected_scripts": 1,
+    "archived_rejected_scripts": 2,
     "superseded_scripts": 1,
     "owner_positive_feedback_not_confirmed_published": 1,
-    "indexed_script_records": 33
+    "indexed_script_records": 34
   },
-  "next_step": "2026-12-18 已新增紧扣当日热闻（北京“我造我自己”＋车企超级工厂上岗）的 V0.7 第一人称稿 IP-20261218-033；当日另一重磅热点（工信部等九部门 2026-12-18 发布《国家人形机器人产业标准体系建设指南（2026版）》2028年100项国标）已预留给 034；待 Owner 拍录 029–033 并按 40-44 秒紧凑真人正脸少 PPT 剪辑发布拿反馈。",
+  "next_step": "已按Owner 2026-12-18真实流量反馈升级至V0.8（029实测高播、033已归档REJECTED_BY_OWNER），全面锁定‘第一人称活人老板直白喊话＋给想入行具身智能与想干采集员的人讲注意事项和实话干货’主航道；首稿 IP-20261218-034 待 Owner 审阅拍录（目标成片40-44秒、≥80%真人正脸少PPT）。",
   "links": {
     "index": "personal-ip/knowledge/00_START_HERE.md",
     "diagnosis_v0_2": "personal-ip/research/2026-11-25_IP_SYSTEM_DIAGNOSIS_AND_OPTIMIZATION_V0_2.md",
@@ -59,8 +59,8 @@
   },
   "data_provenance": "Owner reports goals and preference; publication and performance of 001-002 owner-reported without backend screenshots; 009 is new draft awaiting Owner review",
   "latest_script": {
-    "id": "IP-20261218-033",
-    "path": "personal-ip/scripts/2026/12/IP-20261218-033.md",
+    "id": "IP-20261218-034",
+    "path": "personal-ip/scripts/2026/12/IP-20261218-034.md",
     "status": "DRAFT_V0_1_AWAITING_OWNER"
   },
   "latest_copywriting_research": "personal-ip/research/2026-11-25_DOUYIN_TRAFFIC_AND_ANTI_CHRONOLOGICAL_SCRIPT_MECHANICS.md",
