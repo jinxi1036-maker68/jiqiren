@@ -1,7 +1,7 @@
 {
   "schema_version": "personal_ip_state_v1",
   "date": "2026-12-23",
-  "status": "v0_8_validated_entrant_and_collector_guide_lane_042_drafted",
+  "status": "v0_8_validated_entrant_and_collector_guide_lane_043_drafted",
   "owner_confirmed": {
     "founder_real_person_on_camera": true,
     "personal_ip_not_corporate_account": true,
@@ -46,11 +46,11 @@
     "draft_scripts": 21,
     "recorded_posts": 4,
     "archived_rejected_scripts": 2,
-    "superseded_scripts": 1,
+    "superseded_scripts": 2,
     "owner_positive_feedback_not_confirmed_published": 1,
-    "indexed_script_records": 42
+    "indexed_script_records": 43
   },
-  "next_step": "V0.8 主航道前两弹 IP-20261218-034/035 均已过稿（OWNER_APPROVED），第 3 弹 IP-20261218-036 已过稿；第 8 弹 IP-20261223-041 已过稿；第 9 弹 IP-20261223-042（35、40岁还能不能干采集员：年纪不是死卡子，手眼稳坐得住＋肯按新规矩学才是关键）已落稿待 Owner 审阅；拍录后按 40-44 秒紧凑真人正脸少 PPT 剪辑发布。",
+  "next_step": "Owner 2026-12-23 指出 IP-20261223-042 与 035 套路相似，已归档 SUPERSEDED_REPETITIVE_TOPIC 并写入去重铁律；全新维度替换稿 IP-20261223-043（千万别盲目裸辞跑外地干数采：房租通勤开销＋项目分批换场地现实提醒）已落稿待 Owner 审阅。",
   "links": {
     "index": "personal-ip/knowledge/00_START_HERE.md",
     "diagnosis_v0_2": "personal-ip/research/2026-11-25_IP_SYSTEM_DIAGNOSIS_AND_OPTIMIZATION_V0_2.md",
@@ -59,8 +59,8 @@
   },
   "data_provenance": "Owner reports goals and preference; publication and performance of 001-002 owner-reported without backend screenshots; 009 is new draft awaiting Owner review",
   "latest_script": {
-    "id": "IP-20261223-042",
-    "path": "personal-ip/scripts/2026/12/IP-20261223-042.md",
+    "id": "IP-20261223-043",
+    "path": "personal-ip/scripts/2026/12/IP-20261223-043.md",
     "status": "DRAFT_V0_1_AWAITING_OWNER"
   },
   "latest_copywriting_research": "personal-ip/research/2026-11-25_DOUYIN_TRAFFIC_AND_ANTI_CHRONOLOGICAL_SCRIPT_MECHANICS.md",
