@@ -1,7 +1,7 @@
 {
   "schema_version": "personal_ip_state_v1",
   "date": "2026-12-23",
-  "status": "v0_8_validated_entrant_and_collector_guide_lane_044_drafted",
+  "status": "v0_8_validated_entrant_and_collector_guide_lane_045_drafted",
   "owner_confirmed": {
     "founder_real_person_on_camera": true,
     "personal_ip_not_corporate_account": true,
@@ -38,7 +38,7 @@
     }
   },
   "actual_progress": {
-    "confirmed_full_scripts": 18,
+    "confirmed_full_scripts": 19,
     "confirmed_published_posts": 3,
     "measured_posts": 3,
     "verified_social_leads": 0,
@@ -48,9 +48,9 @@
     "archived_rejected_scripts": 2,
     "superseded_scripts": 2,
     "owner_positive_feedback_not_confirmed_published": 1,
-    "indexed_script_records": 44
+    "indexed_script_records": 45
   },
-  "next_step": "Owner 2026-12-23 指出 IP-20261223-042 与 035 套路相似，已归档 SUPERSEDED_REPETITIVE_TOPIC 并写入去重铁律；替换稿 IP-20261223-043 已过稿；新稿 IP-20261223-044（采集队伍返工扣皮：标准写下来签字确认＋每批当场抽查，两个死规矩待 Owner 确认是否符合真实做法）已落稿待 Owner 审阅。",
+  "next_step": "V0.8 主航道 044 已过稿（其中两个死规矩是否贴合真实做法待确认）；全新实地看场地鉴真稿 IP-20261223-045（进场地盯紧三处：真出活工位/专门盯质量/问老手）已落稿待 Owner 审阅；拍录后按 40-43 秒紧凑真人正脸少 PPT 剪辑发布。",
   "links": {
     "index": "personal-ip/knowledge/00_START_HERE.md",
     "diagnosis_v0_2": "personal-ip/research/2026-11-25_IP_SYSTEM_DIAGNOSIS_AND_OPTIMIZATION_V0_2.md",
@@ -59,8 +59,8 @@
   },
   "data_provenance": "Owner reports goals and preference; publication and performance of 001-002 owner-reported without backend screenshots; 009 is new draft awaiting Owner review",
   "latest_script": {
-    "id": "IP-20261223-044",
-    "path": "personal-ip/scripts/2026/12/IP-20261223-044.md",
+    "id": "IP-20261223-045",
+    "path": "personal-ip/scripts/2026/12/IP-20261223-045.md",
     "status": "DRAFT_V0_1_AWAITING_OWNER"
   },
   "latest_copywriting_research": "personal-ip/research/2026-11-25_DOUYIN_TRAFFIC_AND_ANTI_CHRONOLOGICAL_SCRIPT_MECHANICS.md",
