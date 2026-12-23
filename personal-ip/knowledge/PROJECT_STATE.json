@@ -1,7 +1,7 @@
 {
   "schema_version": "personal_ip_state_v1",
   "date": "2026-12-23",
-  "status": "v0_9_story_first_anti_listicle_046_drafted",
+  "status": "v0_9_real_stakes_no_cliche_047_drafted",
   "owner_confirmed": {
     "founder_real_person_on_camera": true,
     "personal_ip_not_corporate_account": true,
@@ -45,12 +45,12 @@
     "accounts_verified": false,
     "draft_scripts": 21,
     "recorded_posts": 4,
-    "archived_rejected_scripts": 2,
+    "archived_rejected_scripts": 3,
     "superseded_scripts": 2,
     "owner_positive_feedback_not_confirmed_published": 1,
-    "indexed_script_records": 46
+    "indexed_script_records": 47
   },
-  "next_step": "已按 Owner 要求整理整体思路并升级至 V0.9（戒掉“第一第二第三”讲课腔，回归 029 单场景＋强反差叙事，详见 2026-12-23_V0_9_STORY_FIRST_ROADMAP.md 规划 046–050）；045 已过稿，V0.9 首稿 IP-20261223-046（科幻滤镜 vs 折毛巾拧瓶盖笨功夫）已落稿待 Owner 审阅。",
+  "next_step": "Owner 2026-12-23 否决 IP-20261223-046（鸡汤落差感重、缺真实利益痛点），已归档 REJECTED_BY_OWNER；新替换稿 IP-20261223-047（想拉三五人组队干数采必须算清垫付/返工/空窗期养人三道生存坎，零鸡汤、零一二三）已落稿待 Owner 审阅。",
   "links": {
     "index": "personal-ip/knowledge/00_START_HERE.md",
     "diagnosis_v0_2": "personal-ip/research/2026-11-25_IP_SYSTEM_DIAGNOSIS_AND_OPTIMIZATION_V0_2.md",
@@ -59,8 +59,8 @@
   },
   "data_provenance": "Owner reports goals and preference; publication and performance of 001-002 owner-reported without backend screenshots; 009 is new draft awaiting Owner review",
   "latest_script": {
-    "id": "IP-20261223-046",
-    "path": "personal-ip/scripts/2026/12/IP-20261223-046.md",
+    "id": "IP-20261223-047",
+    "path": "personal-ip/scripts/2026/12/IP-20261223-047.md",
     "status": "DRAFT_V0_1_AWAITING_OWNER"
   },
   "latest_copywriting_research": "personal-ip/research/2026-11-25_DOUYIN_TRAFFIC_AND_ANTI_CHRONOLOGICAL_SCRIPT_MECHANICS.md",
