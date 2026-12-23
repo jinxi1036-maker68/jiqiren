@@ -1,7 +1,7 @@
 {
   "schema_version": "personal_ip_state_v1",
   "date": "2026-12-23",
-  "status": "v0_8_validated_entrant_and_collector_guide_lane_045_drafted",
+  "status": "v0_9_story_first_anti_listicle_046_drafted",
   "owner_confirmed": {
     "founder_real_person_on_camera": true,
     "personal_ip_not_corporate_account": true,
@@ -38,7 +38,7 @@
     }
   },
   "actual_progress": {
-    "confirmed_full_scripts": 19,
+    "confirmed_full_scripts": 20,
     "confirmed_published_posts": 3,
     "measured_posts": 3,
     "verified_social_leads": 0,
@@ -48,9 +48,9 @@
     "archived_rejected_scripts": 2,
     "superseded_scripts": 2,
     "owner_positive_feedback_not_confirmed_published": 1,
-    "indexed_script_records": 45
+    "indexed_script_records": 46
   },
-  "next_step": "V0.8 主航道 044 已过稿（其中两个死规矩是否贴合真实做法待确认）；全新实地看场地鉴真稿 IP-20261223-045（进场地盯紧三处：真出活工位/专门盯质量/问老手）已落稿待 Owner 审阅；拍录后按 40-43 秒紧凑真人正脸少 PPT 剪辑发布。",
+  "next_step": "已按 Owner 要求整理整体思路并升级至 V0.9（戒掉“第一第二第三”讲课腔，回归 029 单场景＋强反差叙事，详见 2026-12-23_V0_9_STORY_FIRST_ROADMAP.md 规划 046–050）；045 已过稿，V0.9 首稿 IP-20261223-046（科幻滤镜 vs 折毛巾拧瓶盖笨功夫）已落稿待 Owner 审阅。",
   "links": {
     "index": "personal-ip/knowledge/00_START_HERE.md",
     "diagnosis_v0_2": "personal-ip/research/2026-11-25_IP_SYSTEM_DIAGNOSIS_AND_OPTIMIZATION_V0_2.md",
@@ -59,8 +59,8 @@
   },
   "data_provenance": "Owner reports goals and preference; publication and performance of 001-002 owner-reported without backend screenshots; 009 is new draft awaiting Owner review",
   "latest_script": {
-    "id": "IP-20261223-045",
-    "path": "personal-ip/scripts/2026/12/IP-20261223-045.md",
+    "id": "IP-20261223-046",
+    "path": "personal-ip/scripts/2026/12/IP-20261223-046.md",
     "status": "DRAFT_V0_1_AWAITING_OWNER"
   },
   "latest_copywriting_research": "personal-ip/research/2026-11-25_DOUYIN_TRAFFIC_AND_ANTI_CHRONOLOGICAL_SCRIPT_MECHANICS.md",
