@@ -76,7 +76,7 @@ def _pre_turn(user_message='', session_id='', platform='', turn_id='', **_):
         from .desk import current, direct
         home, event, actor, allowed, role = current()
         if role:
-            reply = direct(home, event, role, datetime.now(timezone(timedelta(hours=8))))
+            reply = direct(home, event, role, datetime.now(timezone(timedelta(hours=8))), model=_.get('model'))
             if reply:
                 try:
                     from .usage import record
@@ -164,6 +164,19 @@ def _post_tool(tool_name='', result=None, session_id='', tool_call_id='', **kwar
 
 
 def register(ctx):
+    # PM can prepend its internal Scripts directory after the launcher sets PATH.
+    import os
+    if os.name == 'nt' and os.environ.get('HERMES_GATEWAY_DETACHED') == '1':
+        managed = _home() / 'bin'
+        if (managed / 'hermes.exe').is_file():
+            paths = os.environ.get('PATH', '').split(os.pathsep)
+            os.environ['PATH'] = os.pathsep.join([str(managed)] + [
+                p for p in paths if p and Path(p) != managed])
+            import logging
+            import shutil
+            logging.getLogger(__name__).info('Collection runtime identity loaded pid=%s cli=%s',
+                                             os.getpid(), shutil.which('hermes'))
+
     from .quick import SCHEMA, handle
     ctx.register_tool(name=SCHEMA['name'], toolset='company_collection_learning', schema=SCHEMA,
                       handler=handle, default_platforms=('feishu',))
@@ -178,6 +191,7 @@ def register(ctx):
     ctx.register_hook('pre_llm_call', _pre_turn)
     ctx.register_hook('post_tool_call', _post_tool)
     ctx.register_system_prompt_section('company_collection_learning.usage',
+        '你是小优，凌矩采集数字员工。引擎版本查当前网关 gateway_state.json 的 code_version，模型按本轮实际值。日期和 unknown 不代表版本。'
         '采集用 collection_task，已有编号先查记录，批量传 targets。日报和质检用 collection_review。只答关键结果，工具前不旁白，不反复解释计划。SOP只写实操，不写面向、逐个、依次、确认完成等空话。'
         '只读相关候选和证据，普通方法经回放与预检后可更新；正式SOP、业务规则、授权仅按明确原指令。'
         '续跑先读 operation_id 对应台账，关键日期、SOP版本、范围和排除ID不可由压缩摘要重猜。'

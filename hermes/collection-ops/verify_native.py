@@ -48,6 +48,24 @@ def verify(engine, home, source, crosschat=None):
         _collect_pre_llm_call_context(NS(session_id='example',model='offline',platform='feishu'),
             effective_task_id='example',turn_id='demo',original_user_message='收到',messages=[],conversation_history=[],blocks=blocks)
         assert blocks == ['收到。'], blocks
+        state = dict(pid=os.getpid(), gateway_state='running', code_version='1.2.3',
+                     platforms={'feishu':dict(state='connected',writer_pid=os.getpid())})
+        for message, expected in [('你现在运行的版本是什么版本', 'Hermes Agent v1.2.3'),
+                                  ('你现在运行的hermes是什么版本的', 'Hermes Agent v1.2.3'),
+                                  ('你是谁', '质检申诉'), ('你用的什么模型', 'test-model'),
+                                  ('你现在是什么版本', '暂未核实')]:
+            if expected == '暂未核实':
+                state['pid'] += 1
+            (home/'gateway_state.json').write_text(json.dumps(state))
+            event.text = message
+            replies = []
+            _collect_pre_llm_call_context(NS(session_id='example',model='test-model',platform='feishu'),
+                effective_task_id='example',turn_id='demo',original_user_message=message,
+                messages=[],conversation_history=[],blocks=replies)
+            assert len(replies)==1 and expected in replies[0], (message,replies)
+        from hermes_plugins.company_collection_learning.desk import runtime_answer
+        for text in ('查一下任务版本', '你是什么版本，帮我建单', '更新SOP版本', '继续'):
+            assert runtime_answer(home,text,'test-model') is None
     finally:
         clear_session_vars(tokens)
     lessons = list((home / 'state/collection-ops/lessons').glob('*.private.json'))

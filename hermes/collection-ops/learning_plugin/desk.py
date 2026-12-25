@@ -185,10 +185,42 @@ def review(args, role, home=None, event=None, now=None):
                 **{k:args.get(k) for k in ('platform_hours','qa_hours','platform_source','qa_source','reason')})
 
 
-def direct(home, event, role, now):
+def runtime_answer(home, text, model):
+    question = re.sub(r'[\s，,：:]', '', text).lower()
+    if not re.fullmatch(
+        r'(?:小优)?(?:请问|查一下|告诉我)?(?:你|小优)?(?:现在|目前|当前)?'
+        r'(?:(?:正在)?(?:运行|使用|用|跑)(?:的|的是)?)?(?:的)?'
+        r'(?:hermes(?:agent)?|引擎|程序|系统)?(?:的)?'
+        r'(?:(?:版本号?|模型)(?:是)?(?:多少|什么|哪个|啥|什么版本|哪个版本|什么模型)?'
+        r'|(?:是)?(?:什么|哪个|啥)(?:版本|模型)(?:的)?|是谁|能做什么|能干什么|有哪些能力)(?:呢|啊|呀)?',
+        question
+    ):
+        return None
+    try:
+        state = json.loads((home/'gateway_state.json').read_text('utf-8-sig'))
+        feishu = state['platforms']['feishu']
+        version = state['code_version']
+        if not (state['pid'] == os.getpid() == feishu['writer_pid']
+                and state['gateway_state'] == 'running' and feishu['state'] == 'connected'
+                and re.fullmatch(r'\d+\.\d+\.\d+(?:[-+][\w.-]+)?', version)):
+            raise ValueError('Unconfirmed runtime')
+        engine = 'Hermes Agent v' + version
+    except (OSError, KeyError, TypeError, ValueError):
+        engine = 'Hermes Agent（当前版本暂未核实）'
+    name = model if isinstance(model, str) and re.fullmatch(r'[\w./:-]{1,96}', model) else '暂未核实'
+    answer = f'我是小优，凌矩采集数字员工。当前运行的是 {engine}，本次会话模型为 {name}。'
+    if re.search('是谁|能做|能干|能力', question):
+        answer += '我可以核对人员和设备、创建并回查采集任务、整理日报和产能预告、初筛质检申诉。'
+    return answer
+
+
+def direct(home, event, role, now, model=None):
     if not role or not plain(event) or not isinstance(event.text,str):
         return None
     text = event.text.strip().rstrip('。！!？?')
+    identification = runtime_answer(home, text, model)
+    if identification:
+        return identification
     if text in ('收到','好的收到','明白了','谢谢','辛苦了'):
         return '收到。' if text not in ('谢谢','辛苦了') else '不客气。'
     query = re.fullmatch(r'(?:查一下|查|看下)?(?:最近建的任务|最近建的任务编号|最近建单记录|任务\s*#?(\d+)\s*的?建单回执)', text)

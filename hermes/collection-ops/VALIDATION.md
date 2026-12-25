@@ -1,3 +1,18 @@
+# 2026-12-25 Feishu runtime identification
+
+The internal terminal previously resolved the PM virtual environment executable
+and returned vunknown. The collection plugin now gives the managed Windows CLI
+priority in the detached gateway. The native terminal tool with the installed
+plugin returned the same release and commit as the managed CLI.
+
+Plain identity and version questions use the Feishu pre-model hook. The running
+gateway and connected adapter must both belong to this process. The model name
+comes from the current turn. Offline native replay covers the reported phrasing,
+model changes, stale process identity and mixed requests. The normal business
+tests passed (39 Node and 34 Python). No live Feishu test message or task was
+sent. To revert while idle, restore the two backed-up plugin source files as a
+pair and request native idle recycle through the existing supervisor.
+
 # 2026-12-25 v1.1.1 upgrade
 
 - 39 Node and 34 Python tests passed on the new environment. Native hook and
