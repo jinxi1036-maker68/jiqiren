@@ -1,3 +1,18 @@
+# 2026-12-25 v1.1.1 upgrade
+
+- 39 Node and 34 Python tests passed on the new environment. Native hook and
+  offline adapter probes verified two ordinary senders in four synthetic groups,
+  eight accepted mentions, eight ignored messages, isolated sessions, local
+  acknowledgement, reasoning selection, Bitable setup and reminder preparation.
+- Five SQLite restore probes passed at both recovery points. Windows, Git Bash
+  and the running gateway matched the pinned release. Feishu connected, the
+  heartbeat advanced, and the six enabled schedules retained their destinations.
+- The first bootstrap outlasted the watcher's initial checks. The engine refused
+  a duplicate launch. Six isolated startup checks passed after adding a bounded
+  wait. Reloading only the watcher left the live gateway PID unchanged.
+- No test submissions or sends. The next normal task, scheduled delivery, cold
+  start and sustained resource usage remain separate production observations.
+
 # 2026-12-14 collection operations release
 
 - 39 Node and 34 Python tests passed. The isolated native v1 engine registered

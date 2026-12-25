@@ -8,6 +8,16 @@ Runtime: `~/.hermes/tools/company-collection-ops/`. Local requests, ledgers,
 lessons, credentials and evidence **must not be committed** to this public repo.
 Tests use synthetic identities and a simulated platform.
 
+## v1.1.1 maintenance
+
+Run these probes from the operations tree with the target interpreter and assertions enabled.
+
+- `verify_collection_upgrade.py --engine <checkout> --installed <home>` uses a temporary home, synthetic group members, and blocked socket connections. It loads trusted local plugins and prepares reminders without sending them.
+- `verify_111_runtime.py --home <home> --backup <snapshot>` compares the newly started gateway with the immediate pre-cutover backup. Run before ordinary activity changes the ledgers. It requires the original parent snapshot for shared tools.
+- `guard_source_start.py --backup <snapshot> --output <new-file>` renders a staged PowerShell watcher. Check it with `tests/Test-SourceLaunch.ps1 -StagedWatcher <new-file>` before a controlled deployment. Neither command starts a gateway.
+
+See the [deployment and recovery record](../../knowledge/reports/2026-12-25_HERMES_111.md).
+
 ## Routine Feishu requests
 
 Use `collection_task` in a mention-only approved group or the verified owner DM.
