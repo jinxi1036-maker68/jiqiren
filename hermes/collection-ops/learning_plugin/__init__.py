@@ -13,6 +13,9 @@ _lock = threading.Lock()
 # Never insert tool output or candidate text in future prompts.
 _recent = {}
 _METHODS = {
+    'skill_manage':'检查技能当前版本和唯一目标后再改，保留正式业务规则。',
+    'tool_call':'先核对工具当前参数定义，不把格式错误当成业务失败。',
+    'collection_task':'按原操作编号对账，重新核实页面、账号和设备后仅处理确认缺失的条目。',
     'terminal':'上次命令失败。先查已有结果、目录和解释器，提交不明只对账。',
     'memory':'先读目标记忆当前内容与容量，再做最小修改，不覆盖其他记忆。',
     'search_files':'先确认目标目录存在，再按实际路径查询。',
@@ -20,6 +23,22 @@ _METHODS = {
     'write_file':'先检查已有文件和写入结果，不覆盖历史证据。',
     'execute_code':'上次执行未确认完成，先查进程及输出，再决定是否续办。'
 }
+
+
+def _outcome(session, tool, failed):
+    """Track same-tool retry evidence only. A later success is not proof of delivery."""
+    if not session or tool not in _METHODS:
+        return
+    import time
+    if failed:
+        _method(session, tool)
+    else:
+        with _lock:
+            last = _recent.get(session)
+            if last and last[1]==tool:
+                _recent.pop(session)
+                if time.monotonic()-last[0]<600:
+                    return 'retry_observed'
 
 
 def _method(session, tool=None):
@@ -195,10 +214,21 @@ def _post_tool(tool_name='', result=None, session_id='', tool_call_id='', **kwar
         failed = True
         value = {**value, 'error':'readback_failed_query_only'}
     exit_code = value.get('exit_code')
-    if failed or isinstance(exit_code, int) and exit_code != 0:
-        _method(session_id, tool_name)
+    failed = bool(failed or isinstance(exit_code, int) and exit_code != 0
+                  or tool_name=='collection_task' and value.get('status') in ('unverified','failed','blocked','unknown'))
+    if failed:
+        _outcome(session_id, tool_name, True)
         _record('tool_failure', json.dumps({'tool': tool_name, 'error': value.get('error') or kwargs.get('error_message'), 'exit_code': exit_code}, ensure_ascii=False),
                 {'tool_call_id': tool_call_id}, session_id)
+
+    elif (exit_code==0 or value.get('success') is True or value.get('ok') is True
+          or tool_name=='collection_task' and value.get('status')=='verified'):
+        if _outcome(session_id, tool_name, False):
+            try:
+                from .usage import record
+                record('same_tool_recovered',platform=kwargs.get('platform',''))
+            except (OSError, ValueError, TypeError):
+                pass
 
 
 def register(ctx):
@@ -212,7 +242,7 @@ def register(ctx):
                 p for p in paths if p and Path(p) != managed])
             import logging
             import shutil
-            logging.getLogger(__name__).info('Collection runtime identity loaded pid=%s cli=%s',
+            logging.getLogger(__name__).info('Collection insights v2 loaded pid=%s cli=%s',
                                              os.getpid(), shutil.which('hermes'))
 
     from .quick import SCHEMA, handle

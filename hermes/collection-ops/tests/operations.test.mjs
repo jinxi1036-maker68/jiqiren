@@ -385,3 +385,25 @@ test('only transient form changes get a second observation, never a submission',
     assert.equal(calls,expected);
   }
 });
+
+test('changes in typography preserve unique semantics; conflicts stop',()=>{
+  const rows=['＊任务名称：','所属项目：','采集设备 ＳＮ','采集总时长要求（小时）','交付总时长要求(小时)','描述SOP','开放标注']
+    .map((label,i)=>({label,text:label,key:'k'+i}));
+  assert.equal(resolveFields(rows).device,'k2');
+  assert.throws(()=>resolveFields([...rows,rows[0]]),/ROW_IDENTITY_CONFLICT/);
+  rows[0].text='采集设备 SN';rows.splice(2,1);
+  assert.throws(()=>resolveFields(rows),/FIELD_ROLE_CONFLICT/);
+});
+test('historical binding is owner-only, limited to visible verified receipts',async t=>{
+  const {root:home}=await setup(t),r=fixture();
+  await runOperation(r,new FakePlatform(),{root:path.join(home,'state','collection-ops')});
+  const dir=path.join(home,'tools','company-collection-ops');
+  await fs.mkdir(dir,{recursive:true});
+  await fs.writeFile(path.join(dir,'runtime.private.json'),JSON.stringify({account_id:r.account_id,owner_dm:'owner'}));
+  const query=(chat_id,owner_groups)=>runQuick({args:{action:'status',history_only:true,task_id:'100'},origin:{chat_id},owner_groups},home,null);
+  await assert.rejects(query('chat-a',[]),/OWNER_ONLY/);
+  assert.equal((await query('owner',[])).items.length,0);
+  const found=await query('owner',['chat-a']);
+  assert.equal(found.items[0].person,r.items[0].spec.person.name);
+  assert.equal(found.status,'history_only');
+});

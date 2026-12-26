@@ -59,6 +59,9 @@ def inventory(root):
     states = Counter()
     for f in (root/'operations').glob('*.private.json'):
         op = load(f)
+        if op.get('superseded_by') and not op['items']:
+            states['superseded'] += 1
+            continue
         expected = {i['item_id'] for i in op.get('request',{}).get('items',[])}
         if op['items'] and not op.get('cancelled_at') and not op.get('superseded_by'):
             states['pending'] += len(expected - set(op['items']))
@@ -138,9 +141,9 @@ def answer(home, text, now):
                 f"业务纠错{counts.get('business_review',0)}条。候选次数不等于未解决故障数。")
     if text in ('采集待办','还有哪些任务没核实','采集台账概况'):
         s = inventory(root)
-        unresolved = sum(v for k,v in s.items() if k not in ('verified','cancelled','empty'))
+        unresolved = sum(v for k,v in s.items() if k not in ('verified','cancelled','empty','superseded'))
         return (f"本机建单台账已核实{s['verified']}条，待核对{unresolved}条，"
-                f"无执行明细{s['empty']}批，已取消{s['cancelled']}条。平台最新状态需实时查询。")
+                f"已替代{s['superseded']}批，无明细{s['empty']}批，已取消{s['cancelled']}条。平台最新状态需实时查询。")
     if text in ('小优近七天用量','最近七天模型用量','小优近7天用量统计'):
         totals = Counter()
         days = 0

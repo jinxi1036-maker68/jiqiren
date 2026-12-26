@@ -219,6 +219,10 @@ def direct(home, event, role, now, model=None):
         return None
     text = event.text.strip().rstrip('。！!？?')
     if role == 'owner':
+        from .insights import local as insights
+        insight = insights(home,text,now)
+        if insight:
+            return insight
         from .operations_view import answer
         local = answer(home, text, now)
         if local:
@@ -228,6 +232,18 @@ def direct(home, event, role, now, model=None):
         return identification
     if text in ('收到','好的收到','明白了','谢谢','辛苦了'):
         return '收到。' if text not in ('谢谢','辛苦了') else '不客气。'
+    relation = re.fullmatch(r'查历史关联(?:设备尾号([A-Za-z0-9]{4,18})|任务[ #]*(\d+))',text)
+    if role=='owner' and relation:
+        from .quick import invoke
+        from . import _read_groups
+        groups = sorted(_read_groups(home, (home/'config.yaml').stat().st_mtime_ns))
+        result = invoke(home, {'origin':{'chat_id':event.source.chat_id},'owner_groups':groups,
+                         'args':{'action':'status','history_only':True,'sn':relation[1],'task_id':relation[2]}})
+        if result.get('status')=='history_only':
+            lines = [f"{x['date']} #{x['id']} {x['project']} / {x['person']} / 尾号{x['suffix']}"
+                     for x in result['items']]
+            return ('已核实的历史关联，当前归属须实时核对。\n'+'\n'.join(lines)) if lines else '本地台账未找到匹配的历史关联。'
+        return '历史关联暂时无法核对，未推断当前归属。'
     query = re.fullmatch(r'(?:查一下|查|看下)?(?:最近建的任务|最近建的任务编号|最近建单记录|任务\s*#?(\d+)\s*的?建单回执)', text)
     if query:
         from .quick import invoke

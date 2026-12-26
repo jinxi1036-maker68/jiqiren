@@ -51,7 +51,9 @@ def verify(engine, home, source, crosschat=None):
         (home/'tools/company-collection-ops').mkdir(exist_ok=True)
         (home/'tools/company-collection-ops/runtime.private.json').write_text(
             json.dumps(dict(owner_dm='dm',forecast_group='team')))
-        for message, fragment in [('今日运营概况','平台记录'),('采集待办','待核对'),
+        for message, fragment in [('今日运营概况','平台记录'),('核算质检总时长100秒无效24秒','超过20%'),
+                                  ('核算项目有效4小时每小时20元成本10元','70.00元'),
+                                  ('生成日报草稿今天上了6个人，可用设备9台，异常1台，人均录制3.5个小时','21.0小时'),('采集待办','待核对'),
                                   ('小优近七天用量','模型响应'),('日报提醒发了吗','未查到'),
                                   ('核算日报今天上了6个人，可用设备9台，异常1台，人均录制3.5个小时','21.0小时')]:
             event.text = message

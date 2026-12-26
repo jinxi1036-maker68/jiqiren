@@ -138,6 +138,16 @@ export async function runQuick(input,home,runtime){
   if(cfg.owner_dm&&origin.chat_id===cfg.owner_dm&&Array.isArray(input.owner_groups))visible.push(...input.owner_groups);
   const rows=['device','resume'].includes(args.action)?[]:await recent(root,visible,cfg.account_id);
   const prior=rows.find(x=>x.id===String(args.task_id));
+  if(args.action==='status' && args.history_only===true){
+    requireOk(cfg.owner_dm && origin.chat_id===cfg.owner_dm,'OWNER_ONLY');
+    const suffix=String(args.sn||'').toLowerCase();
+    requireOk(/^[a-z0-9]{4,18}$/.test(suffix)||/^\d+$/.test(args.task_id||''),'HISTORY_KEY');
+    const selected=rows.filter(x=>args.task_id ? x.id===String(args.task_id) :
+      [x.spec.device.id,x.spec.device.endpoint_sn].some(v=>v&&String(v).toLowerCase().endsWith(suffix)));
+    return {status:'history_only',items:selected.slice(0,8).map(x=>({
+      id:x.id,date:x.date,person:x.spec.person.name,project:x.spec.project.name,
+      suffix:String(x.spec.device.endpoint_sn||x.spec.device.id).slice(-5)}))};
+  }
   if(args.action==='status'){
     const seen=new Set();
     return {status:'historical',items:rows.filter(x=>(!args.task_id||x===prior)&&!seen.has(x.id)&&seen.add(x.id)).slice(0,5)
