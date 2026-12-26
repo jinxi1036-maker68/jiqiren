@@ -10,6 +10,32 @@ import re
 import threading
 
 _lock = threading.Lock()
+# Never insert tool output or candidate text in future prompts.
+_recent = {}
+_METHODS = {
+    'terminal':'上次命令失败。先查已有结果、目录和解释器，提交不明只对账。',
+    'memory':'先读目标记忆当前内容与容量，再做最小修改，不覆盖其他记忆。',
+    'search_files':'先确认目标目录存在，再按实际路径查询。',
+    'patch':'先读取目标片段并核对唯一匹配，再修改。',
+    'write_file':'先检查已有文件和写入结果，不覆盖历史证据。',
+    'execute_code':'上次执行未确认完成，先查进程及输出，再决定是否续办。'
+}
+
+
+def _method(session, tool=None):
+    import time
+    if not session:
+        return None
+    with _lock:
+        if tool in _METHODS:
+            if len(_recent) >= 64:
+                _recent.pop(next(iter(_recent)))
+            _recent[session] = (time.monotonic(),tool)
+        elif tool is None:
+            last = _recent.pop(session,None)
+            if last and time.monotonic()-last[0] < 600:
+                return _METHODS[last[1]]
+
 
 
 def _home():
@@ -84,11 +110,22 @@ def _pre_turn(user_message='', session_id='', platform='', turn_id='', **_):
                 except (OSError, ValueError, TypeError):
                     pass
                 return {'action':'block', 'message':reply}
+            if role == 'owner' and isinstance(event.text, str):
+                from .operations_view import context as work_context
+                from .desk import plain, CN
+                if plain(event) and event.timestamp and event.timestamp.astimezone(CN).date() == datetime.now(CN).date():
+                    hint = work_context(home, event.text, datetime.now(CN))
+                    if hint:
+                        context.append(hint)
             context.append(_group_hint(event, actor, allowed) if role == 'group' else
                            '已核对是本人私聊。日常用 collection_task。日报、预告、回执、申诉初筛、明示数字核算用 collection_review。')
 
     except (ImportError, OSError, ValueError, AttributeError, KeyError, TypeError):
         pass
+    if isinstance(user_message,str) and re.fullmatch(r'(?:继续|再试一次|接着做|接着干)[。！! ]*',user_message):
+        hint = _method(session_id)
+        if hint:
+            context.append(hint)
     # Only the current incoming text is examined. No transcript or old rules are
     # loaded; candidate creation never changes authorization or formal SOP.
     text = user_message if isinstance(user_message, str) else json.dumps(user_message, ensure_ascii=False)
@@ -159,6 +196,7 @@ def _post_tool(tool_name='', result=None, session_id='', tool_call_id='', **kwar
         value = {**value, 'error':'readback_failed_query_only'}
     exit_code = value.get('exit_code')
     if failed or isinstance(exit_code, int) and exit_code != 0:
+        _method(session_id, tool_name)
         _record('tool_failure', json.dumps({'tool': tool_name, 'error': value.get('error') or kwargs.get('error_message'), 'exit_code': exit_code}, ensure_ascii=False),
                 {'tool_call_id': tool_call_id}, session_id)
 

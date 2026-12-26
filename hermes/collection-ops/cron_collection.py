@@ -98,7 +98,88 @@ def _enabled(home, kind):
             and matched[0].get('no_agent') is True and matched[0].get('state') == 'scheduled')
 
 
-def deliver(home, kind, day, *, recovery=False, clock=time.time, client=Feishu):
+def refresh_summary(home, now):
+    """One replaceable local index. Existing evidence and permissions stay intact."""
+    from collections import Counter
+    from datetime import timedelta
+    root = home/'state/collection-ops'
+    dest = root/'summary.private.json'
+    if dest.exists() and 0 <= now-dest.stat().st_mtime < 3600:
+        return
+    counts = Counter()
+    for path in (root/'lessons').glob('*.private.json'):
+        item = json.loads(path.read_text(encoding='utf8'))
+        if item.get('status') != 'candidate':
+            continue
+        if item.get('kind') != 'tool_failure':
+            counts['business_review'] += 1
+            continue
+        try:
+            tool = json.loads(item['summary']).get('tool')
+        except (ValueError,AttributeError,TypeError):
+            tool = None
+        name = tool if tool in ('terminal','memory','skill_manage','patch','execute_code',
+                                'write_file','search_files','tool_call') else 'other'
+        counts[name] += 1
+    activity = Counter()
+    today = datetime.fromtimestamp(now,CN).date()
+    for path in (root/'messages').glob('*.private.json'):
+        item = json.loads(path.read_text(encoding='utf8'))
+        key = item.get('identity') or []
+        if len(key)!=4 or not (str(today-timedelta(days=6)) <= key[0] <= str(today)):
+            continue
+        if item.get('status')=='verified' and item.get('message_id'):
+            if key[1] in ('production-forecast','forecast-missing','daily-report-reminder'):
+                activity[key[1]] += 1
+        else:
+            activity['unverified'] += 1
+    usage = Counter()
+    for path in (root/'usage').glob('*.private.json'):
+        if str(today-timedelta(days=6)) <= path.name[:10] <= str(today):
+            row = json.loads(path.read_text(encoding='utf8'))
+            for k in ('responses','api_ms','input_tokens','cache_read_tokens','local_replies'):
+                usage[k] += row.get(k,0)
+    tiers = Counter()
+    for section in ('messages','operations','usage','lessons','outbox','cron'):
+        for path in (root/section).glob('*.json'):
+            age = (now-path.stat().st_mtime)/86400
+            tiers['recent' if age<=7 else 'month' if age<=30 else 'archive_candidate'] += 1
+    atomic_json(dest,dict(at=int(now),candidate_categories=counts,receipt_counts_7d=activity,
+                          usage_7d=usage,files_by_age=tiers))
+
+
+def missed_start(home, kind, now):
+    """Only a confirmed Windows process creation failure can recover without a ticket."""
+    hour = {'forecast':16, 'reminder':20}[kind]
+    local = datetime.fromtimestamp(now, CN)
+    due = local.replace(hour=hour, minute=0, second=0, microsecond=0)
+    if local < due:
+        return 'not_due'
+    filename = f'{local.date()}-{kind}.private.json'
+    root = home/'state/collection-ops'
+    if (root/'cron'/filename).exists():
+        return 'receipt_present'
+    jobs = json.loads((home/'cron/jobs.json').read_text(encoding='utf-8-sig'))['jobs']
+    jobs = [j for j in jobs if j.get('script') == f'collection-{kind}.py']
+    if len(jobs) != 1 or not _enabled(home, kind):
+        return 'disabled_or_changed'
+    job = jobs[0]
+    if job.get('schedule',{}).get('kind') != 'cron' or job['schedule'].get('expr') != f'0 {hour} * * *':
+        return 'disabled_or_changed'
+    elapsed = now - due.timestamp()
+    if elapsed < 120:
+        return 'grace'
+    if elapsed >= 1800:
+        return 'expired_no_receipt'
+    stamp = datetime.fromisoformat(job['last_run_at']) if job.get('last_run_at') else None
+    if (not stamp or not stamp.tzinfo or not 0 <= stamp.timestamp()-due.timestamp() <= 120
+            or stamp.timestamp() > now or job.get('last_status') != 'error'
+            or not str(job.get('last_error')).startswith('Script execution failed: [WinError 1455]')):
+        return 'review_missing_receipt'
+    return 'start_failed'
+
+
+def deliver(home, kind, day, *, recovery=False, check_start=False, clock=time.time, client=Feishu):
     """Retry only the same authorized, still applicable DM. Group recovery is query-only."""
     root = home/'state/collection-ops'
     filename = f'{day}-{kind}.private.json'
@@ -109,11 +190,20 @@ def deliver(home, kind, day, *, recovery=False, clock=time.time, client=Feishu):
         if day != datetime.fromtimestamp(now, CN).date().isoformat():
             return 'expired'
         item = json.loads(file.read_text(encoding='utf8')) if file.exists() else None
-        if recovery and not item:
+        if check_start:
+            if not recovery:
+                raise ValueError('Recovery flag required')
+            if not item:
+                decision = missed_start(home, kind, now)
+                if decision != 'start_failed':
+                    return decision
+        elif recovery and not item:
             return 'absent'
         if item and (item['status'] != 'pending' or now < item['retry_at']):
             return item['status']
         payload, targets = prepare(home, kind, day)
+        if check_start and not item and payload['target_kind'] != 'direct':
+            return 'review_group'
         fingerprint = hashlib.sha256(json.dumps([payload,targets],sort_keys=True).encode()).hexdigest()
         if item:
             if (item['fingerprint'] != fingerprint or not _enabled(home,kind)
@@ -125,6 +215,14 @@ def deliver(home, kind, day, *, recovery=False, clock=time.time, client=Feishu):
             # No text, secrets or recipients in the retry ticket. Recover by re-deriving and comparing.
             item = dict(status='pending', attempts=0, fingerprint=fingerprint,
                         expires_at=now + (3600 if kind == 'reminder' else 4*3600))
+            if check_start:
+                item['origin'] = 'launch_failure'
+                item['expires_at'] = datetime.fromtimestamp(now,CN).replace(
+                    minute=30,second=0,microsecond=0).timestamp()
+        if item.get('origin') == 'launch_failure' and missed_start(home,kind,now) != 'start_failed':
+            item['status'] = 'review'
+            atomic_json(file,item)
+            return 'review'
         item.update(attempts=item['attempts']+1, retry_at=now+180)
         atomic_json(file,item)
         try:

@@ -30,6 +30,23 @@ class Link(logging.Handler):
             self.event = ('connected',time.time())
 
 
+def host_pressure():
+    if os.name != 'nt':
+        return {}
+    import ctypes as ct
+    class Info(ct.Structure):
+        _fields_ = [('size',ct.c_ulong)] + [(n,ct.c_size_t) for n in
+            'used limit peak physical available cache kernel paged nonpaged page'.split()] + [
+            (n,ct.c_ulong) for n in ('handles','processes','threads')]
+    info = Info()
+    if not ct.windll.psapi.GetPerformanceInfo(ct.byref(info),ct.sizeof(info)) or not info.limit:
+        return {}
+    pct = round(info.used*100/info.limit,1)
+    return dict(commit_pct=pct, headroom_mb=round((info.limit-info.used)*info.page/1048576),
+                pressure='critical' if pct >= 93 else 'high' if pct >= 85 else
+                'watch' if pct >= 75 else 'normal')
+
+
 def capture(home, now, link, dns, delivery):
     state = home/'state'
     sample = json.loads((state/'gateway-memory.json').read_text(encoding='utf-8-sig'))
@@ -39,6 +56,7 @@ def capture(home, now, link, dns, delivery):
     folder.mkdir(parents=True,exist_ok=True)
     health = dict(pid=os.getpid(), at=int(now), dns=dns, transport=link.event[0],
                   last_event=int(link.event[1]), current_sample=current, receipts=delivery)
+    health.update(host_pressure())
     if current:
         health.update({k:sample[k] for k in ('root_private_mb','tree_private_mb','idle','process_count','high')})
     # Seven fixed slots, one sample per minute. No per-turn files.
@@ -83,12 +101,21 @@ def _monitor(home, link):
             day = datetime.fromtimestamp(now,CN).date().isoformat()
             receipts = {}
             for kind in ('forecast','reminder'):
-                ticket = home/'state/collection-ops/outbox'/f'{day}-{kind}.private.json'
-                if ticket.is_file():
-                    try:
-                        receipts[kind] = cron.deliver(home,kind,day,recovery=True)
-                    except Exception as exc:
-                        receipts[kind] = type(exc).__name__
+                try:
+                    ticket = home/'state/collection-ops/outbox'/f'{day}-{kind}.private.json'
+                    if not ticket.exists():
+                        decision = cron.missed_start(home,kind,now)
+                        if decision != 'start_failed':
+                            receipts[kind] = decision
+                            continue
+                    receipts[kind] = cron.deliver(home,kind,day,recovery=True,check_start=True)
+                except Exception as exc:
+                    receipts[kind] = type(exc).__name__
+            if host_pressure().get('pressure') not in ('high','critical'):
+                try:
+                    cron.refresh_summary(home,now)
+                except Exception as exc:
+                    receipts['summary'] = type(exc).__name__
             capture(home,now,link,dns,receipts)
         except Exception as exc:
             logging.getLogger(__name__).warning('Collection health sample unavailable (%s)',type(exc).__name__)

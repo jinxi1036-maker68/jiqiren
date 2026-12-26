@@ -48,6 +48,18 @@ def verify(engine, home, source, crosschat=None):
         _collect_pre_llm_call_context(NS(session_id='example',model='offline',platform='feishu'),
             effective_task_id='example',turn_id='demo',original_user_message='收到',messages=[],conversation_history=[],blocks=blocks)
         assert blocks == ['收到。'], blocks
+        (home/'tools/company-collection-ops').mkdir(exist_ok=True)
+        (home/'tools/company-collection-ops/runtime.private.json').write_text(
+            json.dumps(dict(owner_dm='dm',forecast_group='team')))
+        for message, fragment in [('今日运营概况','平台记录'),('采集待办','待核对'),
+                                  ('小优近七天用量','模型响应'),('日报提醒发了吗','未查到'),
+                                  ('核算日报今天上了6个人，可用设备9台，异常1台，人均录制3.5个小时','21.0小时')]:
+            event.text = message
+            replies = []
+            _collect_pre_llm_call_context(NS(session_id='example',model='test-model',platform='feishu'),
+                effective_task_id='example',turn_id='demo',original_user_message=message,
+                messages=[],conversation_history=[],blocks=replies)
+            assert len(replies) == 1 and fragment in replies[0], (message,replies)
         state = dict(pid=os.getpid(), gateway_state='running', code_version='1.2.3',
                      platforms={'feishu':dict(state='connected',writer_pid=os.getpid())})
         for message, expected in [('你现在运行的版本是什么版本', 'Hermes Agent v1.2.3'),

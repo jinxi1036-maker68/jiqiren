@@ -218,6 +218,11 @@ def direct(home, event, role, now, model=None):
     if not role or not plain(event) or not isinstance(event.text,str):
         return None
     text = event.text.strip().rstrip('。！!？?')
+    if role == 'owner':
+        from .operations_view import answer
+        local = answer(home, text, now)
+        if local:
+            return local
     identification = runtime_answer(home, text, model)
     if identification:
         return identification

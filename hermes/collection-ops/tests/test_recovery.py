@@ -29,6 +29,7 @@ class API:
     def find_today(self,chat,day,text):
         if self.before:
             raise ApiError('outcome_unknown')
+        self.previous = dict(receive_id=chat,content=json.dumps(dict(text=text)))
         return (['m'] if self.history else []),True
 
     def call(self,method,path,params=None,body=None):
@@ -37,7 +38,7 @@ class API:
             if self.after:
                 raise ApiError('outcome_unknown')
             return {'data':{'message_id':'m'}}
-        item = self.posts[0]
+        item = self.posts[0] if self.posts else self.previous
         return {'data':{'items':[dict(message_id='m',chat_id=item['receive_id'], body=item)]}}
 
 
@@ -57,6 +58,48 @@ class TestRecovery(unittest.TestCase):
 
     def forecast(self):
         atomic_json(self.home/'cron/production-forecast'/f'{DAY}.json',dict(date=DAY,people=1,est_hours=2,avg_eff=2))
+
+    def missed(self, delay=180, **updates):
+        job = dict(script='collection-forecast.py',enabled=True,no_agent=True,state='scheduled',
+                   last_status='error',last_run_at=DAY+'T16:00:09+08:00',
+                   last_error='Script execution failed: [WinError 1455] pagefile',
+                   schedule={'kind':'cron','expr':'0 16 * * *'})
+        job.update(updates)
+        atomic_json(self.home/'cron/jobs.json',{'jobs':[job]})
+        self.api.before=False
+        return cron.deliver(self.home,'forecast',DAY,recovery=True,check_start=True,
+                            clock=lambda:TIME+delay,client=lambda home:self.api)
+
+    def test_missing_ticket_dm_once(self):
+        self.assertEqual(self.missed(50),'grace')
+        self.assertEqual(self.missed(),'verified')
+        self.assertEqual(self.missed(240),'verified')
+        self.assertEqual(len(self.api.posts),1)
+
+    def test_no_automatic_group_start(self):
+        self.forecast()
+        self.assertEqual(self.missed(),'review_group')
+        self.assertFalse(self.api.posts)
+
+    def test_recovery_no_late_or_unknown_writes(self):
+        self.assertEqual(self.missed(1800),'expired_no_receipt')
+        self.assertEqual(self.missed(enabled=False),'disabled_or_changed')
+        self.assertEqual(self.missed(last_error='timeout'),'review_missing_receipt')
+        self.assertEqual(self.missed(last_run_at='2026-12-11T16:00:00+08:00'),'review_missing_receipt')
+        self.assertEqual(self.missed(schedule={'expr':'5 16 * * *'}),'disabled_or_changed')
+        self.assertFalse(self.api.posts)
+
+    def test_no_duplicate_from_history(self):
+        self.api.history=True
+        self.assertEqual(self.missed(),'verified')
+        self.assertFalse(self.api.posts)
+
+    def test_launch_failure_dm_ambiguous(self):
+        self.api.after=True
+        self.assertEqual(self.missed(),'pending')
+        self.assertEqual(self.missed(500),'pending')
+        self.assertEqual(self.missed(1900),'review')
+        self.assertEqual(len(self.api.posts),1)
 
     def test_preflight_loss_retry_and_dedupe(self):
         self.assertEqual(self.run_at(60),'absent')
