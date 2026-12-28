@@ -1,7 +1,7 @@
 {
   "schema_version": "personal_ip_state_v1",
-  "date": "2026-12-23",
-  "status": "v0_9_real_stakes_no_cliche_047_drafted",
+  "date": "2026-12-28",
+  "status": "v0_9_real_stakes_timely_048_drafted",
   "owner_confirmed": {
     "founder_real_person_on_camera": true,
     "personal_ip_not_corporate_account": true,
@@ -38,7 +38,7 @@
     }
   },
   "actual_progress": {
-    "confirmed_full_scripts": 20,
+    "confirmed_full_scripts": 21,
     "confirmed_published_posts": 3,
     "measured_posts": 3,
     "verified_social_leads": 0,
@@ -48,9 +48,9 @@
     "archived_rejected_scripts": 3,
     "superseded_scripts": 2,
     "owner_positive_feedback_not_confirmed_published": 1,
-    "indexed_script_records": 47
+    "indexed_script_records": 48
   },
-  "next_step": "Owner 2026-12-23 否决 IP-20261223-046（鸡汤落差感重、缺真实利益痛点），已归档 REJECTED_BY_OWNER；新替换稿 IP-20261223-047（想拉三五人组队干数采必须算清垫付/返工/空窗期养人三道生存坎，零鸡汤、零一二三）已落稿待 Owner 审阅。",
+  "next_step": "V0.9 首篇实账稿 IP-20261223-047 已过稿（OWNER_APPROVED）；紧扣 12 月底节点的新稿 IP-20261228-048（想入行干数采年前进场还是过完年再说，零鸡汤、零一二三）已落稿待 Owner 审阅；拍录后按 40-44 秒紧凑真人正脸少 PPT 剪辑发布。",
   "links": {
     "index": "personal-ip/knowledge/00_START_HERE.md",
     "diagnosis_v0_2": "personal-ip/research/2026-11-25_IP_SYSTEM_DIAGNOSIS_AND_OPTIMIZATION_V0_2.md",
@@ -59,8 +59,8 @@
   },
   "data_provenance": "Owner reports goals and preference; publication and performance of 001-002 owner-reported without backend screenshots; 009 is new draft awaiting Owner review",
   "latest_script": {
-    "id": "IP-20261223-047",
-    "path": "personal-ip/scripts/2026/12/IP-20261223-047.md",
+    "id": "IP-20261228-048",
+    "path": "personal-ip/scripts/2026/12/IP-20261228-048.md",
     "status": "DRAFT_V0_1_AWAITING_OWNER"
   },
   "latest_copywriting_research": "personal-ip/research/2026-11-25_DOUYIN_TRAFFIC_AND_ANTI_CHRONOLOGICAL_SCRIPT_MECHANICS.md",
