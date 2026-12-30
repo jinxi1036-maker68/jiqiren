@@ -1,7 +1,7 @@
 {
   "schema_version": "personal_ip_state_v1",
   "date": "2026-12-30",
-  "status": "v0_9_real_stakes_ghosting_049_drafted",
+  "status": "v0_9_industry_specific_settlement_050_drafted",
   "owner_confirmed": {
     "founder_real_person_on_camera": true,
     "personal_ip_not_corporate_account": true,
@@ -45,12 +45,12 @@
     "accounts_verified": false,
     "draft_scripts": 21,
     "recorded_posts": 4,
-    "archived_rejected_scripts": 3,
+    "archived_rejected_scripts": 4,
     "superseded_scripts": 2,
     "owner_positive_feedback_not_confirmed_published": 1,
-    "indexed_script_records": 49
+    "indexed_script_records": 50
   },
-  "next_step": "V0.9 年底时机稿 IP-20261228-048 已过稿（OWNER_APPROVED）；复刻 029 高播情绪张力的新稿 IP-20261230-049（带队最怕刚教会就玩消失＋好聚好散留口碑提醒，零鸡汤、零一二三）已落稿待 Owner 审阅；拍录后按 40-43 秒紧凑真人正脸少 PPT 剪辑发布。",
+  "next_step": "Owner 2026-12-30 否决 IP-20261230-049（通用职场离职说教、缺具身数采专属干货），已归档 REJECTED_BY_OWNER 并写入行业专属铁律；新替换稿 IP-20261230-050（干采集员按出勤算 vs 按合格条数算，帮新人避开通过率低吃亏大坑）已落稿待 Owner 审阅。",
   "links": {
     "index": "personal-ip/knowledge/00_START_HERE.md",
     "diagnosis_v0_2": "personal-ip/research/2026-11-25_IP_SYSTEM_DIAGNOSIS_AND_OPTIMIZATION_V0_2.md",
@@ -59,8 +59,8 @@
   },
   "data_provenance": "Owner reports goals and preference; publication and performance of 001-002 owner-reported without backend screenshots; 009 is new draft awaiting Owner review",
   "latest_script": {
-    "id": "IP-20261230-049",
-    "path": "personal-ip/scripts/2026/12/IP-20261230-049.md",
+    "id": "IP-20261230-050",
+    "path": "personal-ip/scripts/2026/12/IP-20261230-050.md",
     "status": "DRAFT_V0_1_AWAITING_OWNER"
   },
   "latest_copywriting_research": "personal-ip/research/2026-11-25_DOUYIN_TRAFFIC_AND_ANTI_CHRONOLOGICAL_SCRIPT_MECHANICS.md",
