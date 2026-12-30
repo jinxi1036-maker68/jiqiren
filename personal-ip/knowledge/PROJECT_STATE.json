@@ -50,7 +50,7 @@
     "owner_positive_feedback_not_confirmed_published": 1,
     "indexed_script_records": 51
   },
-  "next_step": "Owner 2026-12-30 明确纠偏“别说采集员的事，是这行”，已归档 050（REJECTED_BY_OWNER）并将方法升级至 V1.0（全面聚焦具身智能数据采集这一行本身的运转逻辑、入行坑点与行业真相，停止采集员打工视角）；V1.0 首稿 IP-20261230-051（需求天天在变，不能拿传统工厂思维干这行）已落稿待 Owner 审阅。",
+  "next_step": "Owner 2026-12-30 明确纠偏“别说采集员的事，是这行”，已归档 050（REJECTED_BY_OWNER）并升级至 V1.0；首稿 IP-20261230-051 与同日深度行业调研（2026-12-30_EMBODIED_AI_MODEL_DATA_INTEGRATION_RESEARCH.md：模型演变/头部数据要求/采标一体化/各地数据库洗牌）均已存档，待 Owner 确认后续 V1.0 选题。",
   "links": {
     "index": "personal-ip/knowledge/00_START_HERE.md",
     "diagnosis_v0_2": "personal-ip/research/2026-11-25_IP_SYSTEM_DIAGNOSIS_AND_OPTIMIZATION_V0_2.md",
@@ -66,6 +66,7 @@
   "latest_copywriting_research": "personal-ip/research/2026-11-25_DOUYIN_TRAFFIC_AND_ANTI_CHRONOLOGICAL_SCRIPT_MECHANICS.md",
   "latest_system_diagnosis": "personal-ip/research/2026-11-25_IP_SYSTEM_DIAGNOSIS_AND_OPTIMIZATION_V0_2.md",
   "latest_style_research": "personal-ip/research/2026-11-18_ORAL_STYLE_TYPE_EXPLORATION.md",
+  "latest_industry_research": "personal-ip/research/2026-12-30_EMBODIED_AI_MODEL_DATA_INTEGRATION_RESEARCH.md",
   "first_script_recorded": {
     "id": "IP-20261118-001",
     "version": "0.5",
