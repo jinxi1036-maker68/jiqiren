@@ -1,7 +1,7 @@
 {
   "schema_version": "personal_ip_state_v1",
   "date": "2026-12-30",
-  "status": "v0_9_industry_specific_settlement_050_drafted",
+  "status": "v1_0_industry_focus_not_collector_tips_051_drafted",
   "owner_confirmed": {
     "founder_real_person_on_camera": true,
     "personal_ip_not_corporate_account": true,
@@ -45,12 +45,12 @@
     "accounts_verified": false,
     "draft_scripts": 21,
     "recorded_posts": 4,
-    "archived_rejected_scripts": 4,
+    "archived_rejected_scripts": 5,
     "superseded_scripts": 2,
     "owner_positive_feedback_not_confirmed_published": 1,
-    "indexed_script_records": 50
+    "indexed_script_records": 51
   },
-  "next_step": "Owner 2026-12-30 否决 IP-20261230-049（通用职场离职说教、缺具身数采专属干货），已归档 REJECTED_BY_OWNER 并写入行业专属铁律；新替换稿 IP-20261230-050（干采集员按出勤算 vs 按合格条数算，帮新人避开通过率低吃亏大坑）已落稿待 Owner 审阅。",
+  "next_step": "Owner 2026-12-30 明确纠偏“别说采集员的事，是这行”，已归档 050（REJECTED_BY_OWNER）并将方法升级至 V1.0（全面聚焦具身智能数据采集这一行本身的运转逻辑、入行坑点与行业真相，停止采集员打工视角）；V1.0 首稿 IP-20261230-051（需求天天在变，不能拿传统工厂思维干这行）已落稿待 Owner 审阅。",
   "links": {
     "index": "personal-ip/knowledge/00_START_HERE.md",
     "diagnosis_v0_2": "personal-ip/research/2026-11-25_IP_SYSTEM_DIAGNOSIS_AND_OPTIMIZATION_V0_2.md",
@@ -59,8 +59,8 @@
   },
   "data_provenance": "Owner reports goals and preference; publication and performance of 001-002 owner-reported without backend screenshots; 009 is new draft awaiting Owner review",
   "latest_script": {
-    "id": "IP-20261230-050",
-    "path": "personal-ip/scripts/2026/12/IP-20261230-050.md",
+    "id": "IP-20261230-051",
+    "path": "personal-ip/scripts/2026/12/IP-20261230-051.md",
     "status": "DRAFT_V0_1_AWAITING_OWNER"
   },
   "latest_copywriting_research": "personal-ip/research/2026-11-25_DOUYIN_TRAFFIC_AND_ANTI_CHRONOLOGICAL_SCRIPT_MECHANICS.md",
