@@ -1,7 +1,7 @@
 {
   "schema_version": "personal_ip_state_v1",
   "date": "2026-12-31",
-  "status": "v1_0_fresh_industry_research_boss_voice_054_drafted",
+  "status": "v1_0_business_insider_shakeout_055_drafted",
   "owner_confirmed": {
     "founder_real_person_on_camera": true,
     "personal_ip_not_corporate_account": true,
@@ -45,12 +45,12 @@
     "accounts_verified": false,
     "draft_scripts": 22,
     "recorded_posts": 4,
-    "archived_rejected_scripts": 5,
+    "archived_rejected_scripts": 6,
     "superseded_scripts": 2,
     "owner_positive_feedback_not_confirmed_published": 1,
-    "indexed_script_records": 54
+    "indexed_script_records": 55
   },
-  "next_step": "V1.0 借最新调研系列 052/053 均已过稿（OWNER_APPROVED）；第 4 弹 IP-20261231-054（大白话拆解机器人模型升级“先脑内预演再动手”如何改写数采玩法，约212字，零英文/零新闻腔）已落稿待 Owner 审阅；拍录后按 40-44 秒紧凑真人正脸少 PPT 剪辑发布。",
+  "next_step": "Owner 2026-12-31 否决偏技术科普腔的 IP-20261231-054（已归档 REJECTED_BY_OWNER 并在 V1.0 写入商战实操铁律）；已按 052/053 同款商业洗牌内幕风格写出替换稿 IP-20261231-055（拆穿左手倒右手空转泡沫与挤水分，约213字），待 Owner 审阅。",
   "links": {
     "index": "personal-ip/knowledge/00_START_HERE.md",
     "diagnosis_v0_2": "personal-ip/research/2026-11-25_IP_SYSTEM_DIAGNOSIS_AND_OPTIMIZATION_V0_2.md",
@@ -59,8 +59,8 @@
   },
   "data_provenance": "Owner reports goals and preference; publication and performance of 001-002 owner-reported without backend screenshots; 009 is new draft awaiting Owner review",
   "latest_script": {
-    "id": "IP-20261231-054",
-    "path": "personal-ip/scripts/2026/12/IP-20261231-054.md",
+    "id": "IP-20261231-055",
+    "path": "personal-ip/scripts/2026/12/IP-20261231-055.md",
     "status": "DRAFT_V0_1_AWAITING_OWNER"
   },
   "latest_copywriting_research": "personal-ip/research/2026-11-25_DOUYIN_TRAFFIC_AND_ANTI_CHRONOLOGICAL_SCRIPT_MECHANICS.md",
