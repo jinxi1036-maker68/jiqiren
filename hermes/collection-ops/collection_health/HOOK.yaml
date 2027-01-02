@@ -1,0 +1,4 @@
+name: collection_health
+description: Local Feishu transport health, bounded memory history and scheduled receipt reconciliation
+events:
+  - "gateway:startup"

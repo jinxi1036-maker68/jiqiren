@@ -1,0 +1,9 @@
+{
+  "sample_interval_seconds": 60,
+  "root_private_mb": 1200,
+  "tree_private_mb": 1800,
+  "sustained_seconds": 300,
+  "idle_seconds": 300,
+  "minimum_uptime_seconds": 1800,
+  "cooldown_seconds": 21600
+}
