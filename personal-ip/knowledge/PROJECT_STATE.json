@@ -1,7 +1,7 @@
 {
   "schema_version": "personal_ip_state_v1",
-  "date": "2026-12-31",
-  "status": "v1_0_business_insider_shakeout_055_drafted",
+  "date": "2027-01-02",
+  "status": "v1_0_new_year_industry_056_drafted",
   "owner_confirmed": {
     "founder_real_person_on_camera": true,
     "personal_ip_not_corporate_account": true,
@@ -45,12 +45,12 @@
     "accounts_verified": false,
     "draft_scripts": 22,
     "recorded_posts": 4,
-    "archived_rejected_scripts": 6,
+    "archived_rejected_scripts": 7,
     "superseded_scripts": 2,
     "owner_positive_feedback_not_confirmed_published": 1,
-    "indexed_script_records": 55
+    "indexed_script_records": 56
   },
-  "next_step": "Owner 2026-12-31 否决偏技术科普腔的 IP-20261231-054（已归档 REJECTED_BY_OWNER 并在 V1.0 写入商战实操铁律）；已按 052/053 同款商业洗牌内幕风格写出替换稿 IP-20261231-055（拆穿左手倒右手空转泡沫与挤水分，约213字），待 Owner 审阅。",
+  "next_step": "Owner 2027-01-02 否决 IP-20261231-055（原因未说明，推测揭行业短太负面，待确认）；新稿 IP-20270102-056（2027年新年节点：简单桌面数据掉价 vs 真工厂/手上力度/干砸怎么救回来更抢手）已落稿待 Owner 审阅。",
   "links": {
     "index": "personal-ip/knowledge/00_START_HERE.md",
     "diagnosis_v0_2": "personal-ip/research/2026-11-25_IP_SYSTEM_DIAGNOSIS_AND_OPTIMIZATION_V0_2.md",
@@ -59,8 +59,8 @@
   },
   "data_provenance": "Owner reports goals and preference; publication and performance of 001-002 owner-reported without backend screenshots; 009 is new draft awaiting Owner review",
   "latest_script": {
-    "id": "IP-20261231-055",
-    "path": "personal-ip/scripts/2026/12/IP-20261231-055.md",
+    "id": "IP-20270102-056",
+    "path": "personal-ip/scripts/2027/01/IP-20270102-056.md",
     "status": "DRAFT_V0_1_AWAITING_OWNER"
   },
   "latest_copywriting_research": "personal-ip/research/2026-11-25_DOUYIN_TRAFFIC_AND_ANTI_CHRONOLOGICAL_SCRIPT_MECHANICS.md",
